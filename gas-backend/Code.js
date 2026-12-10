@@ -1,0 +1,519 @@
+/**
+ * Penilaian MTK Online - Backend Google Apps Script (REST API + Web App)
+ * Zona waktu: Asia/Jakarta. Data: sheet Info, Siswa, Penilaian, BankSoal, Hasil, Monitoring.
+ * Jika script berdiri sendiri (tidak terikat spreadsheet), isi Script Property SPREADSHEET_ID.
+ *
+ * API (POST JSON, Content-Type text/plain agar tanpa preflight CORS):
+ *   config, siswa_list, siswa_info, mulai, heartbeat, kirim,
+ *   admin_login, admin_monitor, admin_rekap, admin_clear_cache
+ * GET hanya untuk aksi publik: config, siswa_list, siswa_info.
+ */
+var TZ = 'Asia/Jakarta';
+var TTL = 1800;
+var SESI_TTL = 21600;
+
+// ---------- Entry point ----------
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.action) {
+    if (['config', 'siswa_list', 'siswa_info'].indexOf(p.action) < 0) return json_({ ok: false, error: 'Gunakan POST untuk aksi ini.' });
+    return json_(safe_(p));
+  }
+  try {
+    var adm = String(p.page || '').toLowerCase() === 'admin';
+    return HtmlService.createHtmlOutputFromFile(adm ? 'Admin' : 'Index').setTitle(adm ? 'Admin - Penilaian MTK Online' : 'Penilaian MTK Online')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  } catch (err) {
+    return ContentService.createTextOutput('Penilaian MTK Online - API aktif. Coba ?action=config').setMimeType(ContentService.MimeType.TEXT);
+  }
+}
+
+function doPost(e) {
+  var req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Permintaan tidak valid.' }); }
+  return json_(safe_(req));
+}
+
+// Dipanggil frontend versi GAS lewat google.script.run.apiHandle(JSON.stringify(req))
+function apiHandle(jsonStr) { return safe_(JSON.parse(jsonStr)); }
+
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function safe_(req) {
+  try { return route_(req); } catch (err) { return { ok: false, error: String(err.message || err) }; }
+}
+
+function route_(r) {
+  var a = r.action;
+  if (a === 'config') return cfg_();
+  if (a === 'siswa_list') return siswaList_(r.kelas);
+  if (a === 'siswa_info') return siswaInfo_(r.nipd, r.kode);
+  if (a === 'mulai') return mulai_(r);
+  if (a === 'heartbeat') return heartbeat_(r);
+  if (a === 'kirim') return kirim_(r);
+  if (a === 'admin_login') return adminLogin_(r.pin);
+  if (a === 'admin_monitor') return adminMonitor_(r.token);
+  if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
+  if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
+  throw new Error('Aksi tidak dikenal: ' + a);
+}
+
+// ---------- Spreadsheet & cache ----------
+function ss_() {
+  var a = SpreadsheetApp.getActiveSpreadsheet();
+  if (a) return a;
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) throw new Error('Spreadsheet tidak ditemukan. Isi Script Property SPREADSHEET_ID.');
+  return SpreadsheetApp.openById(id);
+}
+
+function sheet_(n) {
+  var s = ss_().getSheetByName(n);
+  if (!s) throw new Error('Sheet tidak ada: ' + n);
+  return s;
+}
+
+var CH = 30000;
+
+function cPut_(key, obj) {
+  var s = JSON.stringify(obj), n = Math.ceil(s.length / CH) || 1, o = {};
+  for (var i = 0; i < n; i++) o[key + '#' + i] = s.substr(i * CH, CH);
+  o[key + '#n'] = String(n);
+  try { CacheService.getScriptCache().putAll(o, TTL); } catch (e) {}
+}
+
+function cGet_(key) {
+  var c = CacheService.getScriptCache(), n = c.get(key + '#n');
+  if (!n) return null;
+  var ks = [], i;
+  for (i = 0; i < Number(n); i++) ks.push(key + '#' + i);
+  var m = c.getAll(ks), s = '';
+  for (i = 0; i < ks.length; i++) { if (m[ks[i]] == null) return null; s += m[ks[i]]; }
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function clearCache() {
+  var ks = [];
+  ['Info', 'Siswa', 'Penilaian', 'BankSoal'].forEach(function (n) {
+    ks.push('tbl:' + n + '#n');
+    for (var i = 0; i < 40; i++) ks.push('tbl:' + n + '#' + i);
+  });
+  CacheService.getScriptCache().removeAll(ks);
+}
+
+function table_(name) {
+  var k = 'tbl:' + name, t = cGet_(k);
+  if (t) return t;
+  var v = sheet_(name).getDataRange().getDisplayValues();
+  var h = v.shift();
+  var rows = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
+    var o = {};
+    h.forEach(function (x, i) { o[x] = r[i]; });
+    return o;
+  });
+  t = { h: h, rows: rows };
+  cPut_(k, t);
+  return t;
+}
+
+function info_() {
+  var o = {};
+  table_('Info').rows.forEach(function (r) { o[r.Key] = r.Value; });
+  return o;
+}
+
+function kunci_(fn) {
+  var l = LockService.getScriptLock();
+  l.waitLock(20000);
+  try { return fn(); } finally { l.releaseLock(); }
+}
+
+function ts_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
+
+// ---------- Waktu ujian (WIB) ----------
+function hm_(s) {
+  var m = String(s || '').trim().match(/([0-9]{1,2})[:.]([0-9]{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+function tgl_(s) {
+  s = String(s || '').trim();
+  var m = s.match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})/);
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = s.match(/^([0-9]{1,2})[/-]([0-9]{1,2})[/-]([0-9]{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
+}
+
+function jam_(m) { return ('0' + Math.floor(m / 60)).slice(-2) + '.' + ('0' + (m % 60)).slice(-2); }
+
+function cekWaktu_(pen) {
+  var now = new Date();
+  var hari = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  var mnt = hm_(Utilities.formatDate(now, TZ, 'HH:mm'));
+  var a = hm_(pen.Waktu_Mulai), b = hm_(pen.Waktu_Selesai);
+  if (a === null || b === null) throw new Error('Waktu_Mulai / Waktu_Selesai di sheet Penilaian belum benar (format HH:mm).');
+  var c = b + (Number(pen.Toleransi_Waktu_Menit) || 0), tg = tgl_(pen.Tanggal_Ujian);
+  if (tg && hari < tg) return { izin: false, kode: 'belum', pesan: 'Ujian belum dimulai. Ujian dilaksanakan tanggal ' + tg + ' pukul ' + jam_(a) + ' WIB' };
+  if (tg && hari > tg) return { izin: false, kode: 'tutup', pesan: 'Akses ujian sudah ditutup.' };
+  if (mnt < a) return { izin: false, kode: 'belum', pesan: 'Ujian belum dimulai. Mulai pukul ' + jam_(a) + ' WIB' };
+  if (mnt <= b) return { izin: true, kode: 'tepat', status: 'Tepat Waktu', pesan: '' };
+  if (mnt <= c) return { izin: true, kode: 'toleransi', status: 'Dalam Toleransi', pesan: 'Masa Toleransi Waktu (Batas akhir ' + jam_(c) + ' WIB)' };
+  return { izin: false, kode: 'tutup', pesan: 'Akses ujian sudah ditutup (batas akhir ' + jam_(c) + ' WIB).' };
+}
+
+function penilaian_(kode) {
+  var r = table_('Penilaian').rows.filter(function (p) { return kode ? p.Kode_Penilaian === kode : p.Status === 'Aktif'; });
+  if (!r.length) throw new Error('Penilaian aktif tidak ditemukan.');
+  if (r[0].Status !== 'Aktif') throw new Error('Penilaian ini belum aktif atau sudah selesai.');
+  return r[0];
+}
+
+// ---------- Konfigurasi & siswa ----------
+function cfg_() {
+  var i = info_();
+  var pen = table_('Penilaian').rows.filter(function (p) { return p.Status === 'Aktif'; })[0];
+  var o = {
+    ok: true,
+    app: { nama: i.Nama_Web_App, sekolah: i.Sekolah, guru: i.Guru, tahun: i.Tahun_Pelajaran, semester: i.Semester },
+    kelas: String(i.Daftar_Kelas || '').split('|').filter(Boolean),
+    assetBase: i.GitHub_Asset_Base_URL || '',
+    server_time: ts_()
+  };
+  if (pen) {
+    o.penilaian = { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian, mulai: pen.Waktu_Mulai, selesai: pen.Waktu_Selesai,
+      toleransi: Number(pen.Toleransi_Waktu_Menit) || 0, tanggal: pen.Tanggal_Ujian, jumlah_bagian: Number(pen.Jumlah_Bagian) || 4 };
+    try {
+      var w = cekWaktu_(pen);
+      o.waktu = { izin: w.izin, kode: w.kode, pesan: w.pesan, status: w.status || '' };
+    } catch (e) { o.waktu = { izin: false, kode: 'error', pesan: String(e.message) }; }
+  }
+  return o;
+}
+
+function siswaList_(kelas) {
+  var rows = table_('Siswa').rows.filter(function (s) { return s.KLS === kelas; })
+    .map(function (s) { return { nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG }; });
+  return { ok: true, kelas: kelas, siswa: rows };
+}
+
+function siswa_(nipd) {
+  var s = table_('Siswa').rows.filter(function (r) { return String(r.NIPD) === String(nipd); })[0];
+  if (!s) throw new Error('Siswa tidak ditemukan.');
+  return s;
+}
+
+function hasilSiswa_(nipd, kode) {
+  var v = sheet_('Hasil').getDataRange().getDisplayValues(), out = {};
+  for (var i = 1; i < v.length; i++) {
+    if (v[i][3] === String(nipd) && v[i][2] === kode) out[Number(v[i][7])] = { row: i + 1, data: v[i] };
+  }
+  return out;
+}
+
+function siswaInfo_(nipd, kode) {
+  var s = siswa_(nipd), pen = penilaian_(kode), nb = Number(pen.Jumlah_Bagian) || 4;
+  var hs = hasilSiswa_(nipd, pen.Kode_Penilaian), st = [];
+  for (var b = 1; b <= nb; b++) {
+    var h = hs[b], sel = h && h.data[11] === 'Selesai';
+    st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : 'Berjalan'), skor: sel ? Number(h.data[8]) : null });
+  }
+  return { ok: true, siswa: { nipd: String(s.NIPD), nama: s.NAMA, nisn: s.NISN, kls: s.KLS, ruang: s.RUANG, no_peserta: s['NO-PESERTA'] },
+    penilaian: { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian }, bagian: st };
+}
+
+// ---------- PIN & sesi ----------
+function pinOk_(s, pin) {
+  var p = String(s.PIN || '').replace(/[^0-9]/g, '');
+  while (p.length < 8) p = '0' + p;
+  return p === String(pin || '').replace(/[^0-9]/g, '');
+}
+
+function cekPin_(s, pin) {
+  var c = CacheService.getScriptCache(), k = 'gagal:' + s.NIPD, n = Number(c.get(k) || 0);
+  if (n >= 5) throw new Error('Terlalu banyak PIN salah. Coba lagi dalam 5 menit.');
+  if (!pinOk_(s, pin)) {
+    c.put(k, String(n + 1), 300);
+    throw new Error('PIN salah. Gunakan tanggal lahir format ddmmyyyy.');
+  }
+  c.remove(k);
+}
+
+function sesiSet_(nipd, kode, o) { CacheService.getScriptCache().put('sesi:' + nipd + ':' + kode, JSON.stringify(o), SESI_TTL); }
+
+function sesi_(nipd, kode, token, bag) {
+  var v = CacheService.getScriptCache().get('sesi:' + nipd + ':' + kode), o = v ? JSON.parse(v) : null;
+  if (!o || o.token !== token || o.bagian !== bag) throw new Error('Sesi tidak valid atau berakhir. Masukkan PIN kembali.');
+  return o;
+}
+
+// ---------- Pengacakan deterministik (per siswa) ----------
+function hash_(s) {
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function rng_(seed) {
+  var a = hash_(seed);
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuf_(arr, seed) {
+  var r = rng_(seed), a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(r() * (i + 1)), t = a[i];
+    a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// Opsi berurutan (angka, atau '1 dan 2') tidak diacak agar tetap logis
+function urut_(o) {
+  return o.every(function (x) { return /^(hanya )?[0-9., ]+(dan [0-9., ]+)?( cm| m| tahun)?$/.test(String(x.t)); });
+}
+
+// ---------- Paket soal ----------
+function paket_(nipd, pen, bagian) {
+  var bank = table_('BankSoal').rows.filter(function (s) {
+    return s.Kode_Penilaian === pen.Kode_Penilaian && Number(s.Bagian) === bagian;
+  });
+  var by = {};
+  bank.forEach(function (s) { (by[s.Nomor_Urut] = by[s.Nomor_Urut] || []).push(s); });
+  var nos = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
+  var pilih = nos.map(function (no) {
+    var l = by[no].sort(function (x, y) { return Number(x.Seed_ID) - Number(y.Seed_ID); });
+    return l[hash_(nipd + '|' + pen.Kode_Penilaian + '|' + no) % l.length];
+  });
+  if (pen.Acak_Soal === 'Ya') pilih = shuf_(pilih, nipd + '|' + pen.Kode_Penilaian + '|urut|' + bagian);
+  return pilih;
+}
+
+function opsiPG_(s, nipd, pen) {
+  var o = ['A', 'B', 'C', 'D'].map(function (k) { return { asli: k, t: s['Opsi_' + k] }; });
+  if (pen.Acak_Opsi === 'Ya' && !urut_(o)) o = shuf_(o, nipd + '|' + s.ID_Soal + '|opsi');
+  return o.map(function (x, i) { return { k: 'ABCD'.charAt(i), t: x.t, asli: x.asli }; });
+}
+
+function langkah_(s, nipd, pen) {
+  var L = JSON.parse(s.Langkah_JSON || '[]');
+  return L.map(function (l) {
+    if (l.tipe === 'pilih' && pen.Acak_Opsi === 'Ya') l.opsi = shuf_(l.opsi, nipd + '|' + s.ID_Soal + '|' + l.id);
+    return l;
+  });
+}
+
+// Soal untuk browser: TANPA kunci dan TANPA pembahasan
+function soalKlien_(s, nipd, pen, urut) {
+  var q = { id: s.ID_Soal, no: Number(s.Nomor_Urut), urut: urut, tipe: s.Tipe || 'PG', kisi: s.Kisi_Kisi,
+    pertanyaan: s.Pertanyaan, gambar: s.Nama_File_Gambar || '' };
+  if (q.tipe === 'URAIAN') {
+    q.langkah = langkah_(s, nipd, pen).map(function (l) {
+      var o = { id: l.id, label: l.label, tipe: l.tipe };
+      if (l.tipe === 'pilih') o.opsi = l.opsi;
+      return o;
+    });
+  } else {
+    q.opsi = opsiPG_(s, nipd, pen).map(function (x) { return { k: x.k, t: x.t }; });
+  }
+  return q;
+}
+
+// ---------- Penilaian jawaban ----------
+function angka_(v) {
+  var s = String(v == null ? '' : v).replace(/âˆ’/g, '-').replace(/ /g, '');
+  if (s === '') return NaN;
+  if (/^-?[0-9]{1,3}([.][0-9]{3})+$/.test(s)) s = s.replace(/[.]/g, '');
+  else s = s.replace(',', '.');
+  if (!/^-?[0-9]*[.]?[0-9]+$/.test(s)) return NaN;
+  return parseFloat(s);
+}
+
+function cocok_(l, v) {
+  if (l.tipe === 'pilih') return String(v == null ? '' : v) === String(l.kunci);
+  var a = angka_(v);
+  return !isNaN(a) && Math.abs(a - Number(l.kunci)) <= (Number(l.toleransi) || 0) + 1e-9;
+}
+
+function nilai_(s, nipd, pen, jaw) {
+  var bobot = Number(s.Bobot) || 1;
+  if ((s.Tipe || 'PG') === 'URAIAN') {
+    var tot = 0, ok = 0, det = [];
+    langkah_(s, nipd, pen).forEach(function (l) {
+      var b = Number(l.bobot) || 1, v = (jaw || {})[l.id], benar = cocok_(l, v);
+      tot += b;
+      if (benar) ok += b;
+      det.push({ id: l.id, label: l.label, jawab: v == null ? '' : v, kunci: l.kunci, benar: benar });
+    });
+    return { benar: tot > 0 && ok === tot, poin: tot ? ok / tot : 0, bobot: bobot, langkah: det };
+  }
+  var kk = '';
+  opsiPG_(s, nipd, pen).forEach(function (x) { if (x.asli === s.Kunci_Jawaban) kk = x.k; });
+  var b = jaw === kk;
+  return { benar: b, poin: b ? 1 : 0, bobot: bobot, jawab: jaw || '', kunci: kk };
+}
+
+function review_(nipd, pen, bag, detail) {
+  var bank = {};
+  table_('BankSoal').rows.forEach(function (s) { bank[s.ID_Soal] = s; });
+  return (detail.soal || []).map(function (id, i) {
+    var s = bank[id];
+    if (!s) return null;
+    return { soal: soalKlien_(s, nipd, pen, i + 1), pembahasan: s.Pembahasan, hasil: nilai_(s, nipd, pen, (detail.jawaban || {})[id]) };
+  }).filter(Boolean);
+}
+
+// ---------- Tulis Hasil & Monitoring ----------
+function hasilTulis_(row, v) {
+  var sh = sheet_('Hasil');
+  if (!row) row = sh.getLastRow() + 1;
+  var rg = sh.getRange(row, 1, 1, 12);
+  rg.setNumberFormats([v.map(function (_, i) { return i === 8 ? 'General' : '@'; })]);
+  rg.setValues([v]);
+  return row;
+}
+
+function mon_(s, kode, bagian, soalKe, status) {
+  var sh = sheet_('Monitoring'), last = sh.getLastRow(), row = 0, i;
+  var ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getDisplayValues() : [];
+  for (i = 0; i < ids.length; i++) { if (ids[i][0] === String(s.NIPD)) { row = i + 2; break; } }
+  if (!row) row = last + 1;
+  var v = [String(s.NIPD), s.NAMA, s.KLS, s.RUANG, kode, bagian, soalKe, status, ts_()];
+  var rg = sh.getRange(row, 1, 1, 9);
+  rg.setNumberFormats([v.map(function (_, j) { return (j === 5 || j === 6) ? 'General' : '@'; })]);
+  rg.setValues([v]);
+}
+
+// ---------- Alur siswa ----------
+function mulai_(r) {
+  var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
+  var nb = Number(pen.Jumlah_Bagian) || 4;
+  if (!(bag >= 1 && bag <= nb)) throw new Error('Bagian tidak valid.');
+  var s = siswa_(nipd);
+  cekPin_(s, r.pin);
+  var hs = hasilSiswa_(nipd, kode);
+  if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error('Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
+  var token = Utilities.getUuid();
+  if (hs[bag] && hs[bag].data[11] === 'Selesai') {
+    sesiSet_(nipd, kode, { token: token, bagian: bag });
+    return { ok: true, selesai: true, token: token, bagian: bag, skor: Number(hs[bag].data[8]),
+      review: review_(nipd, pen, bag, JSON.parse(hs[bag].data[9] || '{}')) };
+  }
+  var w = cekWaktu_(pen);
+  if (!w.izin) throw new Error(w.pesan);
+  var statusWaktu = w.status;
+  var paket = paket_(nipd, pen, bag);
+  kunci_(function () {
+    var h = hasilSiswa_(nipd, kode)[bag];
+    if (h) statusWaktu = h.data[10] || w.status;
+    else hasilTulis_(0, [ts_(), '', kode, nipd, s.NAMA, s.KLS, s.RUANG, bag, '', '', w.status, 'Berjalan']);
+    mon_(s, kode, bag, 1, 'Sedang Mengerjakan');
+  });
+  sesiSet_(nipd, kode, { token: token, bagian: bag });
+  return { ok: true, selesai: false, token: token, bagian: bag, waktu: { kode: w.kode, pesan: w.pesan, status: statusWaktu },
+    soal: paket.map(function (q, i) { return soalKlien_(q, nipd, pen, i + 1); }) };
+}
+
+function heartbeat_(r) {
+  var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
+  sesi_(nipd, kode, r.token, bag);
+  var s = siswa_(nipd), st = r.status;
+  if (['Sedang Mengerjakan', 'Membaca Pembahasan', 'Selesai'].indexOf(st) < 0) st = 'Sedang Mengerjakan';
+  if (st === 'Selesai') {
+    var hs = hasilSiswa_(nipd, kode), nb = Number(pen.Jumlah_Bagian) || 4, n = 0;
+    for (var b = 1; b <= nb; b++) { if (hs[b] && hs[b].data[11] === 'Selesai') n++; }
+    if (n < nb) st = 'Sedang Mengerjakan';
+  }
+  var l = LockService.getScriptLock();
+  if (!l.tryLock(8000)) return { ok: true, tunda: true };
+  try { mon_(s, kode, bag, Number(r.soal_ke) || 0, st); } finally { l.releaseLock(); }
+  return { ok: true };
+}
+
+function kirim_(r) {
+  var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
+  sesi_(nipd, kode, r.token, bag);
+  var s = siswa_(nipd), jaw = r.jawaban || {}, paket = paket_(nipd, pen, bag);
+  var tot = 0, ok = 0, ids = [], simpan = {};
+  paket.forEach(function (q) {
+    var n = nilai_(q, nipd, pen, jaw[q.ID_Soal]);
+    tot += n.bobot;
+    ok += n.poin * n.bobot;
+    ids.push(q.ID_Soal);
+    simpan[q.ID_Soal] = jaw[q.ID_Soal] == null ? '' : jaw[q.ID_Soal];
+  });
+  var skor = tot ? Math.round(ok / tot * 10000) / 100 : 0, detail = { soal: ids, jawaban: simpan };
+  var hasil = kunci_(function () {
+    var h = hasilSiswa_(nipd, kode)[bag];
+    if (!h) throw new Error('Data pengerjaan tidak ditemukan. Mulai ulang bagian ini.');
+    if (h.data[11] === 'Selesai') return { skor: Number(h.data[8]), detail: JSON.parse(h.data[9] || '{}') };
+    var v = h.data.slice();
+    v[1] = ts_(); v[8] = skor; v[9] = JSON.stringify(detail); v[11] = 'Selesai';
+    hasilTulis_(h.row, v);
+    mon_(s, kode, bag, paket.length, 'Membaca Pembahasan');
+    return { skor: skor, detail: detail };
+  });
+  return { ok: true, skor: hasil.skor, review: review_(nipd, pen, bag, hasil.detail) };
+}
+
+// ---------- Admin ----------
+function adminLogin_(pin) {
+  var c = CacheService.getScriptCache(), n = Number(c.get('gagal:admin') || 0);
+  if (n >= 5) throw new Error('Terlalu banyak percobaan. Coba lagi dalam 5 menit.');
+  if (String(pin || '') !== String(info_().PIN_Admin || '')) {
+    c.put('gagal:admin', String(n + 1), 300);
+    throw new Error('PIN admin salah.');
+  }
+  c.remove('gagal:admin');
+  var t = Utilities.getUuid();
+  c.put('adm:' + t, '1', SESI_TTL);
+  return { ok: true, token: t };
+}
+
+function admin_(token) {
+  if (!token || !CacheService.getScriptCache().get('adm:' + token)) throw new Error('Sesi admin berakhir. Silakan login ulang.');
+}
+
+function adminMonitor_(token) {
+  admin_(token);
+  var v = sheet_('Monitoring').getDataRange().getDisplayValues();
+  v.shift();
+  var now = new Date().getTime();
+  var rows = v.filter(function (r) { return r[0] !== ''; }).map(function (r) {
+    var t = new Date(String(r[8]).replace(' ', 'T') + '+07:00').getTime();
+    var detik = isNaN(t) ? null : Math.max(0, Math.round((now - t) / 1000));
+    return { nipd: r[0], nama: r[1], kls: r[2], ruang: r[3], bagian: Number(r[5]) || 0, soal_ke: Number(r[6]) || 0,
+      status: r[7], heartbeat: r[8], detik: detik };
+  });
+  return { ok: true, server_time: ts_(), rows: rows };
+}
+
+function adminRekap_(token, kode) {
+  admin_(token);
+  var pen = penilaian_(kode), nb = Number(pen.Jumlah_Bagian) || 4, k = pen.Kode_Penilaian;
+  var v = sheet_('Hasil').getDataRange().getDisplayValues(), map = {}, i;
+  for (i = 1; i < v.length; i++) {
+    if (v[i][2] !== k) continue;
+    var m = map[v[i][3]] = map[v[i][3]] || {};
+    m[Number(v[i][7])] = { skor: v[i][8] === '' ? null : Number(v[i][8]), selesai: v[i][11] === 'Selesai', waktu: v[i][10] };
+  }
+  var rows = table_('Siswa').rows.map(function (s) {
+    var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
+    for (var j = 1; j <= nb; j++) {
+      var x = m[j];
+      if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
+      if (x && x.selesai) { b.push(x.skor); sum += x.skor; done++; } else b.push(null);
+    }
+    return { nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
+      nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
+      status: done === nb ? 'Sudah Selesai' : (any ? 'Belum Selesai' : 'Belum Mengerjakan'),
+      status_waktu: any ? (toler ? 'Dalam Toleransi' : 'Tepat Waktu') : '' };
+  });
+  return { ok: true, kode: k, jumlah_bagian: nb, rows: rows };
+}

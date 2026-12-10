@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Penilaian MTK Online</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1c2433;--mut:#667085;--pri:#2557d6;--ok:#12805c;--warn:#b7791f;--bad:#c0392b;--bd:#dde3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);line-height:1.45}
+header{background:var(--pri);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px}
+header h1{margin:0;font-size:1.15rem;flex:1}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+button,select,input{font:inherit}
+button{cursor:pointer;border-radius:10px;border:1px solid var(--bd);background:#fff;padding:8px 14px}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.tab{border-radius:10px 10px 0 0;border-bottom:none}
+button.tab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+select,input{padding:8px;border:1px solid var(--bd);border-radius:8px;background:#fff}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.sp{flex:1}
+.mut{color:var(--mut);font-size:.9rem}
+.err{color:var(--bad);font-weight:600}
+.login{max-width:340px;margin:60px auto}
+.login input{width:100%;font-size:1.3rem;letter-spacing:.2em;text-align:center;margin:10px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:#f0f4ff;border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:1.4rem}
+.wrap{overflow:auto;max-height:68vh;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;background:#fff}
+th,td{padding:7px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#eef2ff;z-index:1}
+td.n,th.n{text-align:right}
+.pill{display:inline-block;padding:1px 10px;border-radius:99px;font-size:.8rem}
+.pill.ok{background:#e6f6ef;color:var(--ok)}
+.pill.run{background:#e8f0ff;color:var(--pri)}
+.pill.read{background:#fff4d6;color:var(--warn)}
+.pill.off{background:#f1f3f7;color:var(--mut)}
+.pill.bad{background:#fdecea;color:var(--bad)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Admin - Penilaian MTK Online</h1><button id="b-keluar" class="hide">Keluar</button></header>
+<main>
+  <section id="v-login" class="card login">
+    <h2 style="margin-top:0">Login Admin</h2>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN Admin">
+    <button id="b-login" class="pri" style="width:100%">Masuk</button>
+    <p id="l-err" class="err"></p>
+  </section>
+
+  <section id="v-app" class="hide">
+    <div class="row" style="margin-bottom:0">
+      <button class="tab on" id="t-mon">Live Monitoring</button>
+      <button class="tab" id="t-rekap">Rekap Nilai</button>
+      <span class="sp"></span>
+      <span class="mut" id="waktu"></span>
+    </div>
+
+    <div id="p-mon" class="card">
+      <div class="row">
+        <label>Kelas <select id="m-kls"></select></label>
+        <label>Ruang <select id="m-ruang"></select></label>
+        <label>Status <select id="m-st"></select></label>
+        <label><input type="checkbox" id="m-auto" checked> Muat otomatis (10 dtk)</label>
+        <button id="m-muat">Muat ulang</button>
+      </div>
+      <div class="stats" id="m-stats"></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Ruang</th><th class="n">Bagian</th><th class="n">Soal ke</th><th>Status</th><th>Terakhir aktif</th></tr></thead><tbody id="m-body"></tbody></table></div>
+      <p class="mut" id="m-info"></p>
+    </div>
+
+    <div id="p-rekap" class="card hide">
+      <div class="row">
+        <label>Kelas <select id="r-kls"></select></label>
+        <label>Ruang <select id="r-ruang"></select></label>
+        <label>Status <select id="r-st"></select></label>
+        <input id="r-cari" placeholder="Cari nama / NIPD">
+        <button id="r-muat">Muat ulang</button>
+        <span class="sp"></span>
+        <button id="r-csv">Export CSV</button>
+        <button id="r-xls" class="pri">Export Excel</button>
+      </div>
+      <div class="stats" id="r-stats"></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>NIPD</th><th>Nama</th><th>Kelas</th><th>Ruang</th><th class="n">Bagian 1</th><th class="n">Bagian 2</th><th class="n">Bagian 3</th><th class="n">Bagian 4</th><th class="n">Nilai Akhir</th><th>Status</th><th>Waktu</th></tr></thead><tbody id="r-body"></tbody></table></div>
+      <p class="mut" id="r-info"></p>
+    </div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

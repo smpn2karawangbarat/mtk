@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penilaian MTK Online</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1c2433;--mut:#667085;--pri:#2557d6;--ok:#12805c;--bad:#c0392b;--bd:#dde3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
+header{background:var(--pri);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:1.15rem}
+header small{opacity:.85}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--bd);background:#fff;padding:10px 14px}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
+button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.nama{display:block;width:100%;text-align:left;margin-bottom:8px}
+.mut{color:var(--mut);font-size:.9rem}
+.err{color:var(--bad);font-weight:600}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;background:#eef2ff;color:var(--pri)}
+.badge.ok{background:#e6f6ef;color:var(--ok)}
+.kisi{background:#f0f4ff;border-left:4px solid var(--pri);padding:8px 12px;border-radius:6px;font-size:.88rem;margin-bottom:12px}
+.opsi{display:block;width:100%;text-align:left;margin-bottom:8px}
+.opsi.sel{border-color:var(--pri);background:#eaf0ff}
+.opsi.benar{border-color:var(--ok);background:#e6f6ef}
+.opsi.salah{border-color:var(--bad);background:#fdecea}
+.soalimg{max-width:100%;height:auto;display:block;margin:10px 0;border:1px solid var(--bd);border-radius:8px}
+.langkah{margin:10px 0}
+.langkah label{display:block;font-weight:600;margin-bottom:4px}
+.langkah input,.langkah select{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px}
+.mb{white-space:pre-line}
+.bahas{background:#fffbea;border:1px solid #f0e2a0;border-radius:8px;padding:10px 12px;margin-top:10px}
+.chk{display:block;margin:8px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:100%;max-width:360px;margin:0}
+.modal input{width:100%;font:inherit;font-size:1.3rem;letter-spacing:.2em;text-align:center;padding:10px;border:1px solid var(--bd);border-radius:8px}
+.bar{height:8px;background:#e5eaf5;border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.bar i{display:block;height:100%;background:var(--pri)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="jdl">Penilaian MTK Online</h1><small id="sub"></small></header>
+<main>
+  <div id="banner" class="card hide"></div>
+
+  <section id="v-kelas" class="card">
+    <h2>Pilih Kelas</h2>
+    <div id="kelas" class="grid"></div>
+  </section>
+
+  <section id="v-nama" class="card hide">
+    <div class="row"><button id="b-kembali-kelas">&larr; Kelas</button><h2 class="sp" id="j-nama">Pilih Nama</h2></div>
+    <div id="daftar"></div>
+    <div class="row"><button id="b-prev">&laquo; Sebelumnya</button><span class="sp mut" id="hal" style="text-align:center"></span><button id="b-next">Berikutnya &raquo;</button></div>
+  </section>
+
+  <section id="v-dash" class="card hide">
+    <div class="row"><button id="b-ganti">&larr; Ganti siswa</button></div>
+    <h2 id="d-nama"></h2>
+    <p class="mut" id="d-info"></p>
+    <p><b id="d-pen"></b></p>
+    <div id="d-bagian"></div>
+  </section>
+
+  <section id="v-soal" class="card hide">
+    <div class="row"><b id="s-judul"></b><span class="sp"></span><span class="badge" id="s-no"></span></div>
+    <div class="bar"><i id="s-bar"></i></div>
+    <div id="s-kisi" class="kisi"></div>
+    <div id="s-tanya" class="mb"></div>
+    <div id="s-img"></div>
+    <div id="s-jawab"></div>
+    <div class="row" style="margin-top:14px"><button id="b-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="b-lanjut" class="pri">Berikutnya &rarr;</button></div>
+    <p class="err" id="s-err"></p>
+  </section>
+
+  <section id="v-bahas" class="card hide">
+    <div class="row"><b id="p-judul"></b><span class="sp"></span><span class="badge ok" id="p-skor"></span></div>
+    <div class="bar"><i id="p-bar"></i></div>
+    <div id="p-isi"></div>
+    <div id="p-cek" class="card">
+      <label class="chk"><input type="checkbox" id="c1"> Saya sudah <b>memahami</b> pembahasan soal ini.</label>
+      <label class="chk"><input type="checkbox" id="c2"> Saya sudah <b>mencatat</b> pembahasan soal ini.</label>
+    </div>
+    <div class="row"><button id="p-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="p-lanjut" class="pri" disabled>Berikutnya &rarr;</button></div>
+  </section>
+</main>
+
+<div id="m-pin" class="modal"><div class="card">
+  <h3 id="pin-j">Verifikasi PIN</h3>
+  <p class="mut">Masukkan tanggal lahir format <b>ddmmyyyy</b> (contoh 01022010).</p>
+  <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ddmmyyyy">
+  <p class="err" id="pin-err"></p>
+  <div class="row"><button id="pin-batal">Batal</button><span class="sp"></span><button id="pin-ok" class="pri">Mulai</button></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

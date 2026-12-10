@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# clasp (kredensial login dan scriptId, tetap lokal)
+.clasprc.json
+.clasp.json
+
+# Data sensitif: tetap di komputer lokal, tidak di-upload ke GitHub
+docs/
+database-template/
+tools/
+\#1.WAJIB-BACA-PENTING.md
+
+# File sementara Office / editor / OS
+~$*
+.~lock.*
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log

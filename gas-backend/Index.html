@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penilaian MTK Online</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1c2433;--mut:#667085;--pri:#2557d6;--ok:#12805c;--bad:#c0392b;--bd:#dde3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);line-height:1.5}
+header{background:var(--pri);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:1.15rem}
+header small{opacity:.85}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--bd);background:#fff;padding:10px 14px}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:disabled{opacity:.45;cursor:not-allowed}
+button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.nama{display:block;width:100%;text-align:left;margin-bottom:8px}
+.mut{color:var(--mut);font-size:.9rem}
+.err{color:var(--bad);font-weight:600}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;background:#eef2ff;color:var(--pri)}
+.badge.ok{background:#e6f6ef;color:var(--ok)}
+.kisi{background:#f0f4ff;border-left:4px solid var(--pri);padding:8px 12px;border-radius:6px;font-size:.88rem;margin-bottom:12px}
+.opsi{display:block;width:100%;text-align:left;margin-bottom:8px}
+.opsi.sel{border-color:var(--pri);background:#eaf0ff}
+.opsi.benar{border-color:var(--ok);background:#e6f6ef}
+.opsi.salah{border-color:var(--bad);background:#fdecea}
+.soalimg{max-width:100%;height:auto;display:block;margin:10px 0;border:1px solid var(--bd);border-radius:8px}
+.langkah{margin:10px 0}
+.langkah label{display:block;font-weight:600;margin-bottom:4px}
+.langkah input,.langkah select{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px}
+.mb{white-space:pre-line}
+.bahas{background:#fffbea;border:1px solid #f0e2a0;border-radius:8px;padding:10px 12px;margin-top:10px}
+.chk{display:block;margin:8px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:100%;max-width:360px;margin:0}
+.modal input{width:100%;font:inherit;font-size:1.3rem;letter-spacing:.2em;text-align:center;padding:10px;border:1px solid var(--bd);border-radius:8px}
+.bar{height:8px;background:#e5eaf5;border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.bar i{display:block;height:100%;background:var(--pri)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="jdl">Penilaian MTK Online</h1><small id="sub"></small></header>
+<main>
+  <div id="banner" class="card hide"></div>
+
+  <section id="v-kelas" class="card">
+    <h2>Pilih Kelas</h2>
+    <div id="kelas" class="grid"></div>
+  </section>
+
+  <section id="v-nama" class="card hide">
+    <div class="row"><button id="b-kembali-kelas">&larr; Kelas</button><h2 class="sp" id="j-nama">Pilih Nama</h2></div>
+    <div id="daftar"></div>
+    <div class="row"><button id="b-prev">&laquo; Sebelumnya</button><span class="sp mut" id="hal" style="text-align:center"></span><button id="b-next">Berikutnya &raquo;</button></div>
+  </section>
+
+  <section id="v-dash" class="card hide">
+    <div class="row"><button id="b-ganti">&larr; Ganti siswa</button></div>
+    <h2 id="d-nama"></h2>
+    <p class="mut" id="d-info"></p>
+    <p><b id="d-pen"></b></p>
+    <div id="d-bagian"></div>
+  </section>
+
+  <section id="v-soal" class="card hide">
+    <div class="row"><b id="s-judul"></b><span class="sp"></span><span class="badge" id="s-no"></span></div>
+    <div class="bar"><i id="s-bar"></i></div>
+    <div id="s-kisi" class="kisi"></div>
+    <div id="s-tanya" class="mb"></div>
+    <div id="s-img"></div>
+    <div id="s-jawab"></div>
+    <div class="row" style="margin-top:14px"><button id="b-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="b-lanjut" class="pri">Berikutnya &rarr;</button></div>
+    <p class="err" id="s-err"></p>
+  </section>
+
+  <section id="v-bahas" class="card hide">
+    <div class="row"><b id="p-judul"></b><span class="sp"></span><span class="badge ok" id="p-skor"></span></div>
+    <div class="bar"><i id="p-bar"></i></div>
+    <div id="p-isi"></div>
+    <div id="p-cek" class="card">
+      <label class="chk"><input type="checkbox" id="c1"> Saya sudah <b>memahami</b> pembahasan soal ini.</label>
+      <label class="chk"><input type="checkbox" id="c2"> Saya sudah <b>mencatat</b> pembahasan soal ini.</label>
+    </div>
+    <div class="row"><button id="p-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="p-lanjut" class="pri" disabled>Berikutnya &rarr;</button></div>
+  </section>
+</main>
+
+<div id="m-pin" class="modal"><div class="card">
+  <h3 id="pin-j">Verifikasi PIN</h3>
+  <p class="mut">Masukkan tanggal lahir format <b>ddmmyyyy</b> (contoh 01022010).</p>
+  <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ddmmyyyy">
+  <p class="err" id="pin-err"></p>
+  <div class="row"><button id="pin-batal">Batal</button><span class="sp"></span><button id="pin-ok" class="pri">Mulai</button></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script>
+// Lapisan API versi GAS: memanggil apiHandle(jsonStr) di Code.js
+function gasCall(req) {
+  return new Promise(function (resolve, reject) {
+    google.script.run
+      .withSuccessHandler(function (d) { resolve(d || { ok: false, error: 'Respons kosong.' }); })
+      .withFailureHandler(function (e) { reject(new Error((e && e.message) || 'Gagal menghubungi server.')); })
+      .apiHandle(JSON.stringify(req));
+  });
+}
+
+/* Penilaian MTK Online - Frontend siswa (GitHub Pages) */
+
+var S = {
+  cfg: null, kelas: '', daftar: [], hal: 0, per: 10,
+  siswa: null, info: null, bag: 0, pin: '',
+  soal: [], idx: 0, jawab: {}, token: '', review: [], ridx: 0, hb: null, bahasMode: false
+};
+var $ = function (id) { return document.getElementById(id); };
+
+function api(req) {
+  return gasCall(req)
+    .then(function (d) { if (!d.ok) throw new Error(d.error || 'Terjadi kesalahan.'); return d; });
+}
+
+function show(id) {
+  ['v-kelas', 'v-nama', 'v-dash', 'v-soal', 'v-bahas'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
+  window.scrollTo(0, 0);
+}
+
+function h(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'class') e.className = attrs[k];
+    else if (k.indexOf('on') === 0) e[k] = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { e.appendChild(c); });
+  return e;
+}
+
+function math(el) {
+  if (window.renderMathInElement) {
+    try { renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }); } catch (e) {}
+  }
+}
+
+function imgUrl(nama) {
+  var base = (S.cfg && S.cfg.assetBase) || 'assets/soal/';
+  return base + (base.slice(-1) === '/' ? '' : '/') + nama;
+}
+
+// ---------- Awal ----------
+function init() {
+  api({ action: 'config' }).then(function (c) {
+    S.cfg = c;
+    $('jdl').textContent = c.app.nama;
+    $('sub').textContent = c.app.sekolah + ' | ' + c.app.guru + ' | TP ' + c.app.tahun + ' ' + c.app.semester;
+    var b = $('banner');
+    if (c.penilaian) {
+      b.classList.remove('hide');
+      b.innerHTML = '';
+      b.appendChild(h('b', { text: c.penilaian.nama }));
+      b.appendChild(h('div', { class: 'mut', text: 'Tanggal ' + c.penilaian.tanggal + ' | ' + c.penilaian.mulai + ' - ' + c.penilaian.selesai + ' WIB (toleransi ' + c.penilaian.toleransi + ' menit)' }));
+      if (c.waktu && c.waktu.pesan) b.appendChild(h('div', { class: c.waktu.izin ? 'mut' : 'err', text: c.waktu.pesan }));
+    }
+    var g = $('kelas'); g.innerHTML = '';
+    c.kelas.forEach(function (k) { g.appendChild(h('button', { class: 'kls', text: k, onclick: function () { pilihKelas(k); } })); });
+  }).catch(function (e) {
+    $('kelas').textContent = 'Gagal memuat: ' + e.message + ' (periksa API_URL di app.js)';
+  });
+}
+
+function pilihKelas(k) {
+  S.kelas = k; S.hal = 0;
+  $('daftar').textContent = 'Memuat...';
+  show('v-nama');
+  $('j-nama').textContent = 'Kelas ' + k + ' - Pilih Nama';
+  api({ action: 'siswa_list', kelas: k }).then(function (d) { S.daftar = d.siswa; renderNama(); })
+    .catch(function (e) { $('daftar').textContent = e.message; });
+}
+
+function renderNama() {
+  var d = $('daftar'); d.innerHTML = '';
+  var total = Math.max(1, Math.ceil(S.daftar.length / S.per));
+  S.daftar.slice(S.hal * S.per, (S.hal + 1) * S.per).forEach(function (s) {
+    d.appendChild(h('button', { class: 'nama', text: s.nama + '  (' + s.ruang + ')', onclick: function () { pilihSiswa(s); } }));
+  });
+  $('hal').textContent = 'Halaman ' + (S.hal + 1) + ' / ' + total;
+  $('b-prev').disabled = S.hal <= 0;
+  $('b-next').disabled = S.hal >= total - 1;
+}
+
+function pilihSiswa(s) {
+  S.siswa = s;
+  muatDash();
+}
+
+function muatDash() {
+  show('v-dash');
+  $('d-nama').textContent = S.siswa.nama;
+  $('d-info').textContent = 'Kelas ' + S.siswa.kls + ' | Ruang ' + S.siswa.ruang;
+  $('d-bagian').textContent = 'Memuat...';
+  api({ action: 'siswa_info', nipd: S.siswa.nipd }).then(function (d) {
+    S.info = d;
+    $('d-info').textContent = 'NISN ' + d.siswa.nisn + ' | No. Peserta ' + d.siswa.no_peserta + ' | Kelas ' + d.siswa.kls + ' | Ruang ' + d.siswa.ruang;
+    $('d-pen').textContent = d.penilaian.nama;
+    var box = $('d-bagian'); box.innerHTML = '';
+    d.bagian.forEach(function (b, i) {
+      var prevOk = i === 0 || d.bagian[i - 1].status === 'Selesai';
+      var lbl = b.status === 'Selesai' ? 'Lihat Pembahasan' : (b.status === 'Berjalan' ? 'Lanjutkan' : 'Mulai');
+      var btn = h('button', { class: 'pri', text: lbl, onclick: function () { mintaPin(b.bagian); } });
+      btn.disabled = !prevOk;
+      var ket = b.status === 'Selesai' ? 'Skor ' + b.skor : b.status;
+      box.appendChild(h('div', { class: 'card' }, [
+        h('div', { class: 'row' }, [h('b', { text: 'Bagian ' + b.bagian }), h('span', { class: 'badge' + (b.status === 'Selesai' ? ' ok' : ''), text: ket }), h('span', { class: 'sp' }), btn])
+      ]));
+    });
+  }).catch(function (e) { $('d-bagian').textContent = e.message; });
+}
+
+// ---------- PIN tiap bagian ----------
+function mintaPin(bag) {
+  S.bag = bag;
+  $('pin-j').textContent = 'Verifikasi PIN - Bagian ' + bag;
+  $('pin').value = ''; $('pin-err').textContent = '';
+  $('m-pin').classList.add('on');
+  $('pin').focus();
+}
+
+function kirimPin() {
+  var pin = $('pin').value.trim();
+  if (!/^[0-9]{8}$/.test(pin)) { $('pin-err').textContent = 'PIN harus 8 digit angka (ddmmyyyy).'; return; }
+  $('pin-ok').disabled = true; $('pin-err').textContent = '';
+  api({ action: 'mulai', nipd: S.siswa.nipd, bagian: S.bag, pin: pin }).then(function (d) {
+    $('m-pin').classList.remove('on');
+    S.token = d.token;
+    if (d.selesai) { S.review = d.review; S.ridx = 0; S.bahasMode = true; tampilBahas(d.skor); }
+    else { S.soal = d.soal; S.idx = 0; S.jawab = {}; S.bahasMode = false; if (d.waktu && d.waktu.pesan) alert(d.waktu.pesan); mulaiHb('Sedang Mengerjakan'); tampilSoal(); }
+  }).catch(function (e) { $('pin-err').textContent = e.message; })
+    .then(function () { $('pin-ok').disabled = false; });
+}
+
+// ---------- Heartbeat ----------
+function mulaiHb(status) {
+  S.hbStatus = status;
+  if (S.hb) clearInterval(S.hb);
+  kirimHb();
+  S.hb = setInterval(kirimHb, 30000);
+}
+function kirimHb() {
+  if (!S.token) return;
+  api({ action: 'heartbeat', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, status: S.hbStatus, soal_ke: S.idx + 1 }).catch(function () {});
+}
+function stopHb() { if (S.hb) clearInterval(S.hb); S.hb = null; }
+
+// ---------- Soal ----------
+function setTeks(el, teks) { el.textContent = teks || ''; math(el); }
+
+function tampilSoal() {
+  show('v-soal');
+  var q = S.soal[S.idx], n = S.soal.length;
+  $('s-judul').textContent = 'Bagian ' + S.bag;
+  $('s-no').textContent = 'Soal ' + (S.idx + 1) + ' / ' + n;
+  $('s-bar').style.width = ((S.idx + 1) / n * 100) + '%';
+  $('s-err').textContent = '';
+  var ki = $('s-kisi'); ki.classList.toggle('hide', !q.kisi); ki.textContent = ''; if (q.kisi) { ki.appendChild(h('b', { text: 'Kisi-kisi: ' })); ki.appendChild(document.createTextNode(q.kisi)); }
+  setTeks($('s-tanya'), q.pertanyaan);
+  var im = $('s-img'); im.innerHTML = '';
+  if (q.gambar) im.appendChild(h('img', { class: 'soalimg', src: imgUrl(q.gambar), alt: 'Gambar soal ' + q.no }));
+  var j = $('s-jawab'); j.innerHTML = '';
+  if (q.tipe === 'URAIAN') {
+    S.jawab[q.id] = S.jawab[q.id] || {};
+    q.langkah.forEach(function (l) {
+      var inp;
+      if (l.tipe === 'pilih') {
+        inp = h('select', {}, [h('option', { value: '', text: '- pilih -' })].concat(l.opsi.map(function (o) { var t = (typeof o === 'object') ? (o.t || o.k) : o, v = (typeof o === 'object') ? (o.k || o.t) : o; return h('option', { value: v, text: t }); })));
+      } else {
+        inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off' });
+      }
+      inp.value = S.jawab[q.id][l.id] || '';
+      inp.oninput = inp.onchange = function () { S.jawab[q.id][l.id] = inp.value; };
+      var lab = h('label', { text: l.label });
+      j.appendChild(h('div', { class: 'langkah' }, [lab, inp]));
+      math(lab);
+    });
+  } else {
+    q.opsi.forEach(function (o) {
+      var b = h('button', { class: 'opsi' + (S.jawab[q.id] === o.k ? ' sel' : ''), text: o.k + '. ' + o.t });
+      b.onclick = function () { S.jawab[q.id] = o.k; tampilSoal(); };
+      j.appendChild(b);
+      math(b);
+    });
+  }
+  $('b-sblm').disabled = S.idx === 0;
+  $('b-lanjut').textContent = S.idx === n - 1 ? 'Kirim Bagian \u2713' : 'Berikutnya \u2192';
+  S.hbStatus = 'Sedang Mengerjakan';
+}
+
+function lanjutSoal() {
+  var n = S.soal.length;
+  if (S.idx < n - 1) { S.idx++; tampilSoal(); return; }
+  var kosong = S.soal.filter(function (q) {
+    var a = S.jawab[q.id];
+    if (q.tipe === 'URAIAN') return !a || !Object.keys(a).some(function (k) { return String(a[k]).trim() !== ''; });
+    return !a;
+  }).length;
+  var msg = (kosong ? kosong + ' soal belum dijawab. ' : '') + 'Kirim jawaban Bagian ' + S.bag + '? Setelah dikirim tidak bisa diubah.';
+  if (!confirm(msg)) return;
+  $('b-lanjut').disabled = true;
+  api({ action: 'kirim', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, jawaban: S.jawab }).then(function (d) {
+    S.review = d.review; S.ridx = 0; S.bahasMode = false;
+    mulaiHb('Membaca Pembahasan');
+    tampilBahas(d.skor);
+  }).catch(function (e) { $('s-err').textContent = e.message; })
+    .then(function () { $('b-lanjut').disabled = false; });
+}
+
+// ---------- Pembahasan ----------
+function tampilBahas(skor) {
+  if (skor !== undefined) S.skor = skor;
+  show('v-bahas');
+  var r = S.review[S.ridx], n = S.review.length, q = r.soal;
+  $('p-judul').textContent = 'Pembahasan Bagian ' + S.bag + ' - Soal ' + (S.ridx + 1) + ' / ' + n;
+  $('p-skor').textContent = 'Skor Bagian: ' + S.skor;
+  $('p-bar').style.width = ((S.ridx + 1) / n * 100) + '%';
+  var box = $('p-isi'); box.innerHTML = '';
+  if (q.kisi) { var ki = h('div', { class: 'kisi' }); ki.appendChild(h('b', { text: 'Kisi-kisi: ' })); ki.appendChild(document.createTextNode(q.kisi)); box.appendChild(ki); }
+  var tq = h('div', { class: 'mb', text: q.pertanyaan }); box.appendChild(tq); math(tq);
+  if (q.gambar) box.appendChild(h('img', { class: 'soalimg', src: imgUrl(q.gambar), alt: 'Gambar soal' }));
+  var hs = r.hasil;
+  if (q.tipe === 'URAIAN') {
+    (hs.langkah || []).forEach(function (l) {
+      var t = h('div', { class: 'opsi ' + (l.benar ? 'benar' : 'salah'), text: l.label + ' | Jawabanmu: ' + (l.jawab === '' ? '(kosong)' : l.jawab) + ' | Kunci: ' + l.kunci });
+      box.appendChild(t); math(t);
+    });
+  } else {
+    q.opsi.forEach(function (o) {
+      var cls = 'opsi' + (o.k === hs.kunci ? ' benar' : (o.k === hs.jawab ? ' salah' : ''));
+      var t = h('div', { class: cls, text: o.k + '. ' + o.t + (o.k === hs.jawab ? '   (jawabanmu)' : '') + (o.k === hs.kunci ? '   (kunci)' : '') });
+      box.appendChild(t); math(t);
+    });
+  }
+  var pb = h('div', { class: 'bahas' }); pb.appendChild(h('b', { text: 'Pembahasan:' }));
+  var pt = h('div', { class: 'mb', text: r.pembahasan }); pb.appendChild(pt); box.appendChild(pb); math(pt);
+  $('c1').checked = false; $('c2').checked = false;
+  $('p-lanjut').disabled = true;
+  $('p-sblm').disabled = S.ridx === 0;
+  $('p-lanjut').textContent = S.ridx === n - 1 ? 'Selesai Bagian \u2713' : 'Berikutnya \u2192';
+}
+
+function cekBahas() { $('p-lanjut').disabled = !($('c1').checked && $('c2').checked); }
+
+function lanjutBahas() {
+  if (S.ridx < S.review.length - 1) { S.ridx++; tampilBahas(); return; }
+  if (S.bag === S.info.bagian.length && !S.bahasMode) { /* bagian terakhir selesai */ }
+  kirimHbAkhir();
+}
+
+function kirimHbAkhir() {
+  S.hbStatus = 'Selesai';
+  api({ action: 'heartbeat', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, status: 'Selesai', soal_ke: S.review.length }).catch(function () {})
+    .then(function () { stopHb(); S.token = ''; muatDash(); });
+}
+
+// ---------- Pasang event ----------
+$('b-kembali-kelas').onclick = function () { show('v-kelas'); };
+$('b-prev').onclick = function () { if (S.hal > 0) { S.hal--; renderNama(); } };
+$('b-next').onclick = function () { S.hal++; renderNama(); };
+$('b-ganti').onclick = function () { stopHb(); S.token = ''; show('v-nama'); };
+$('pin-batal').onclick = function () { $('m-pin').classList.remove('on'); };
+$('pin-ok').onclick = kirimPin;
+$('pin').onkeydown = function (e) { if (e.key === 'Enter') kirimPin(); };
+$('b-sblm').onclick = function () { if (S.idx > 0) { S.idx--; tampilSoal(); } };
+$('b-lanjut').onclick = lanjutSoal;
+$('c1').onchange = $('c2').onchange = cekBahas;
+$('p-sblm').onclick = function () { if (S.ridx > 0) { S.ridx--; tampilBahas(); } };
+$('p-lanjut').onclick = lanjutBahas;
+
+init();
+</script>
+</body>
+</html>

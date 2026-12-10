@@ -1,0 +1,256 @@
+/* Penilaian MTK Online - Frontend admin (GitHub Pages) */
+// Samakan dengan API_URL di app.js (URL Web App GAS berakhiran /exec)
+var API_URL = 'GANTI_DENGAN_URL_WEB_APP_GAS/exec';
+
+var A = { token: '', kelas: [], mon: [], rekap: [], kode: '', timer: null, tab: 'mon' };
+var $ = function (id) { return document.getElementById(id); };
+
+function api(req) {
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.ok) {
+        if (/Sesi admin berakhir/.test(d.error || '')) keluar('Sesi admin berakhir. Silakan login ulang.');
+        throw new Error(d.error || 'Terjadi kesalahan.');
+      }
+      return d;
+    });
+}
+
+function h(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { e.appendChild(c); });
+  return e;
+}
+
+function td(txt, cls) { return h('td', { text: txt === null || txt === undefined ? '' : String(txt), class: cls || '' }); }
+function pill(txt, cls) { var t = h('td'); t.appendChild(h('span', { class: 'pill ' + cls, text: txt })); return t; }
+
+function isiSelect(sel, items, semua) {
+  var cur = sel.value;
+  sel.innerHTML = '';
+  sel.appendChild(h('option', { value: '', text: semua }));
+  items.forEach(function (x) { sel.appendChild(h('option', { value: x, text: x })); });
+  if (items.indexOf(cur) >= 0) sel.value = cur;
+}
+
+function uniq(arr) {
+  var o = {};
+  arr.forEach(function (x) { if (x) o[x] = 1; });
+  return Object.keys(o).sort();
+}
+
+function stat(label, val) { return h('div', { class: 'stat' }, [h('b', { text: val }), h('span', { class: 'mut', text: label })]); }
+
+// ---------- Login ----------
+function masuk() {
+  var pin = $('pin').value.trim();
+  if (!pin) { $('l-err').textContent = 'Masukkan PIN admin.'; return; }
+  $('b-login').disabled = true; $('l-err').textContent = '';
+  api({ action: 'admin_login', pin: pin }).then(function (d) {
+    A.token = d.token;
+    try { sessionStorage.setItem('adm_token', d.token); } catch (e) {}
+    bukaApp();
+  }).catch(function (e) { $('l-err').textContent = e.message; })
+    .then(function () { $('b-login').disabled = false; });
+}
+
+function keluar(pesan) {
+  A.token = '';
+  try { sessionStorage.removeItem('adm_token'); } catch (e) {}
+  if (A.timer) clearInterval(A.timer);
+  A.timer = null;
+  $('v-app').classList.add('hide');
+  $('b-keluar').classList.add('hide');
+  $('v-login').classList.remove('hide');
+  $('pin').value = '';
+  $('l-err').textContent = pesan || '';
+}
+
+function bukaApp() {
+  $('v-login').classList.add('hide');
+  $('v-app').classList.remove('hide');
+  $('b-keluar').classList.remove('hide');
+  api({ action: 'config' }).then(function (c) {
+    A.kelas = c.kelas || [];
+    A.kode = c.penilaian ? c.penilaian.kode : '';
+    isiSelect($('m-kls'), A.kelas, 'Semua kelas');
+    isiSelect($('r-kls'), A.kelas, 'Semua kelas');
+    muatMon();
+    muatRekap();
+    aturTimer();
+  }).catch(function (e) { $('m-info').textContent = e.message; });
+}
+
+// ---------- Tab ----------
+function pilihTab(t) {
+  A.tab = t;
+  $('t-mon').classList.toggle('on', t === 'mon');
+  $('t-rekap').classList.toggle('on', t === 'rekap');
+  $('p-mon').classList.toggle('hide', t !== 'mon');
+  $('p-rekap').classList.toggle('hide', t !== 'rekap');
+  aturTimer();
+}
+
+function aturTimer() {
+  if (A.timer) clearInterval(A.timer);
+  A.timer = null;
+  if (A.tab === 'mon' && $('m-auto').checked && A.token) A.timer = setInterval(muatMon, 10000);
+}
+
+// ---------- Live Monitoring ----------
+var ST_MON = ['Sedang Mengerjakan', 'Membaca Pembahasan', 'Selesai', 'Tidak aktif'];
+
+function statusMon(r) {
+  if (r.status !== 'Selesai' && r.detik !== null && r.detik > 90) return 'Tidak aktif';
+  return r.status;
+}
+
+function muatMon() {
+  if (!A.token) return;
+  api({ action: 'admin_monitor', token: A.token }).then(function (d) {
+    A.mon = d.rows;
+    $('waktu').textContent = 'Waktu server: ' + d.server_time + ' WIB';
+    renderMon();
+  }).catch(function (e) { $('m-info').textContent = e.message; });
+}
+
+function renderMon() {
+  var kls = $('m-kls').value, rg = $('m-ruang').value, st = $('m-st').value;
+  isiSelect($('m-ruang'), uniq(A.mon.map(function (r) { return r.ruang; })), 'Semua ruang');
+  isiSelect($('m-st'), ST_MON, 'Semua status');
+  $('m-ruang').value = rg; $('m-st').value = st;
+  var rows = A.mon.filter(function (r) {
+    return (!kls || r.kls === kls) && (!rg || r.ruang === rg) && (!st || statusMon(r) === st);
+  });
+  var cnt = { 'Sedang Mengerjakan': 0, 'Membaca Pembahasan': 0, 'Selesai': 0, 'Tidak aktif': 0 };
+  rows.forEach(function (r) { cnt[statusMon(r)] = (cnt[statusMon(r)] || 0) + 1; });
+  var box = $('m-stats'); box.innerHTML = '';
+  box.appendChild(stat('Tampil', rows.length));
+  ST_MON.forEach(function (s) { box.appendChild(stat(s, cnt[s] || 0)); });
+  var tb = $('m-body'); tb.innerHTML = '';
+  rows.forEach(function (r, i) {
+    var s = statusMon(r), cls = s === 'Selesai' ? 'ok' : (s === 'Sedang Mengerjakan' ? 'run' : (s === 'Membaca Pembahasan' ? 'read' : 'bad'));
+    var tr = h('tr');
+    tr.appendChild(td(i + 1, 'n')); tr.appendChild(td(r.nama)); tr.appendChild(td(r.kls)); tr.appendChild(td(r.ruang));
+    tr.appendChild(td(r.bagian, 'n')); tr.appendChild(td(r.soal_ke, 'n')); tr.appendChild(pill(s, cls));
+    tr.appendChild(td(r.heartbeat + (r.detik !== null ? ' (' + r.detik + ' dtk lalu)' : '')));
+    tb.appendChild(tr);
+  });
+  $('m-info').textContent = 'Hanya siswa yang sudah memulai ujian tampil di sini. Siswa belum mengerjakan lihat di tab Rekap Nilai.';
+}
+
+// ---------- Rekap Nilai ----------
+var ST_REKAP = ['Sudah Selesai', 'Belum Selesai', 'Belum Mengerjakan'];
+
+function muatRekap() {
+  if (!A.token) return;
+  $('r-info').textContent = 'Memuat...';
+  api({ action: 'admin_rekap', token: A.token, kode: A.kode }).then(function (d) {
+    A.rekap = d.rows;
+    A.nb = d.jumlah_bagian;
+    isiSelect($('r-ruang'), uniq(A.rekap.map(function (r) { return r.ruang; })), 'Semua ruang');
+    isiSelect($('r-st'), ST_REKAP, 'Semua status');
+    renderRekap();
+  }).catch(function (e) { $('r-info').textContent = e.message; });
+}
+
+function rekapFiltered() {
+  var kls = $('r-kls').value, rg = $('r-ruang').value, st = $('r-st').value, q = $('r-cari').value.trim().toLowerCase();
+  return A.rekap.filter(function (r) {
+    return (!kls || r.kls === kls) && (!rg || r.ruang === rg) && (!st || r.status === st) &&
+      (!q || r.nama.toLowerCase().indexOf(q) >= 0 || String(r.nipd).indexOf(q) >= 0);
+  });
+}
+
+function fmt(v) { return v === null || v === undefined ? '' : v; }
+
+function renderRekap() {
+  var rows = rekapFiltered();
+  var sel = rows.filter(function (r) { return r.status === 'Sudah Selesai'; });
+  var bel = rows.filter(function (r) { return r.status === 'Belum Mengerjakan'; }).length;
+  var rata = sel.length ? Math.round(sel.reduce(function (a, r) { return a + r.nilai_akhir; }, 0) / sel.length * 100) / 100 : '-';
+  var box = $('r-stats'); box.innerHTML = '';
+  box.appendChild(stat('Tampil', rows.length));
+  box.appendChild(stat('Sudah selesai', sel.length));
+  box.appendChild(stat('Belum selesai', rows.length - sel.length - bel));
+  box.appendChild(stat('Belum mengerjakan', bel));
+  box.appendChild(stat('Rata-rata (selesai)', rata));
+  var tb = $('r-body'); tb.innerHTML = '';
+  rows.forEach(function (r, i) {
+    var cls = r.status === 'Sudah Selesai' ? 'ok' : (r.status === 'Belum Selesai' ? 'read' : 'off');
+    var tr = h('tr');
+    tr.appendChild(td(i + 1, 'n')); tr.appendChild(td(r.nipd)); tr.appendChild(td(r.nama)); tr.appendChild(td(r.kls)); tr.appendChild(td(r.ruang));
+    for (var j = 0; j < 4; j++) tr.appendChild(td(fmt(r.bagian[j]), 'n'));
+    tr.appendChild(td(fmt(r.nilai_akhir), 'n'));
+    tr.appendChild(pill(r.status, cls));
+    tr.appendChild(td(r.status_waktu));
+    tb.appendChild(tr);
+  });
+  $('r-info').textContent = 'Nilai akhir = rata-rata ' + (A.nb || 4) + ' bagian. Bagian yang belum selesai dihitung 0.';
+}
+
+// ---------- Export ----------
+function dataExport() {
+  var head = ['No', 'NIPD', 'Nama', 'Kelas', 'Ruang', 'Bagian 1', 'Bagian 2', 'Bagian 3', 'Bagian 4', 'Nilai Akhir', 'Status', 'Waktu'];
+  var rows = rekapFiltered().map(function (r, i) {
+    return [i + 1, String(r.nipd), r.nama, r.kls, r.ruang, fmt(r.bagian[0]), fmt(r.bagian[1]), fmt(r.bagian[2]), fmt(r.bagian[3]), fmt(r.nilai_akhir), r.status, r.status_waktu];
+  });
+  return { head: head, rows: rows };
+}
+
+function namaFile(ext) {
+  var k = $('r-kls').value || 'semua-kelas';
+  return 'rekap-nilai-mtk-' + k + '.' + ext;
+}
+
+function unduh(blob, nama) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nama;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+
+function exportCsv() {
+  var d = dataExport();
+  var esc = function (v) { v = String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var teks = [d.head].concat(d.rows).map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+  unduh(new Blob(['\uFEFF' + teks], { type: 'text/csv;charset=utf-8' }), namaFile('csv'));
+}
+
+function exportXls() {
+  if (!window.XLSX) { alert('Pustaka Excel belum termuat. Periksa koneksi internet, atau gunakan Export CSV.'); return; }
+  var d = dataExport();
+  var ws = XLSX.utils.aoa_to_sheet([d.head].concat(d.rows));
+  ws['!cols'] = [4, 12, 30, 7, 7, 10, 10, 10, 10, 11, 18, 16].map(function (w) { return { wch: w }; });
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
+  XLSX.writeFile(wb, namaFile('xlsx'));
+}
+
+// ---------- Pasang event ----------
+$('b-login').onclick = masuk;
+$('pin').onkeydown = function (e) { if (e.key === 'Enter') masuk(); };
+$('b-keluar').onclick = function () { keluar(''); };
+$('t-mon').onclick = function () { pilihTab('mon'); };
+$('t-rekap').onclick = function () { pilihTab('rekap'); };
+$('m-kls').onchange = $('m-ruang').onchange = $('m-st').onchange = renderMon;
+$('m-muat').onclick = muatMon;
+$('m-auto').onchange = aturTimer;
+$('r-kls').onchange = $('r-ruang').onchange = $('r-st').onchange = renderRekap;
+$('r-cari').oninput = renderRekap;
+$('r-muat').onclick = muatRekap;
+$('r-csv').onclick = exportCsv;
+$('r-xls').onclick = exportXls;
+
+(function pulihSesi() {
+  var t = '';
+  try { t = sessionStorage.getItem('adm_token') || ''; } catch (e) {}
+  if (t) { A.token = t; bukaApp(); }
+})();
