@@ -56,6 +56,9 @@ td.n,th.n{text-align:right}
       <button class="tab on" id="t-mon">Live Monitoring</button>
       <button class="tab" id="t-rekap">Rekap Nilai</button>
       <span class="sp"></span>
+      <span class="mut" id="a-info"></span>
+      <button id="b-sinkron">Sinkronkan Data Sheet (Clear Cache)</button>
+      <button id="b-pratinjau" class="pri">Pratinjau Soal (Mode Guru)</button>
       <span class="mut" id="waktu"></span>
     </div>
 
@@ -348,6 +351,24 @@ $('r-cari').oninput = renderRekap;
 $('r-muat').onclick = muatRekap;
 $('r-csv').onclick = exportCsv;
 $('r-xls').onclick = exportXls;
+$('b-sinkron').onclick = function () {
+  if (!A.token) return;
+  $('b-sinkron').disabled = true; $('a-info').textContent = 'Menyinkronkan...';
+  api({ action: 'admin_clear_cache', token: A.token }).then(function () {
+    $('a-info').textContent = 'Cache dibersihkan. Data dimuat ulang dari Sheet.';
+    return api({ action: 'config', nocache: 1 });
+  }).then(function (c) {
+    A.kode = c.penilaian ? c.penilaian.kode : A.kode;
+    muatMon(); muatRekap();
+  }).catch(function (e) { $('a-info').textContent = e.message; })
+    .then(function () { $('b-sinkron').disabled = false; });
+};
+$('b-pratinjau').onclick = function () {
+  if (!A.token) return;
+  try { sessionStorage.setItem('guru_token', A.token); } catch (e) {}
+  var w = window.open('index.html?mode=guru', '_blank');
+  if (!w) $('a-info').textContent = 'Pop-up diblokir. Izinkan pop-up lalu coba lagi.';
+};
 
 (function pulihSesi() {
   var t = '';

@@ -10,6 +10,8 @@
  */
 var TZ = 'Asia/Jakarta';
 var TTL = 1800;
+var TTL_CEPAT = 45; // detik: sheet Info & Penilaian agar perubahan jadwal cepat terbaca
+var NOCACHE_ = false; // true bila request membawa nocache=1 (baca langsung dari Sheets)
 var SESI_TTL = 21600;
 
 // ---------- Entry point ----------
@@ -45,6 +47,7 @@ function safe_(req) {
 }
 
 function route_(r) {
+  NOCACHE_ = !!(r.nocache && String(r.nocache) !== '0' && String(r.nocache) !== 'false');
   var a = r.action;
   if (a === 'config') return cfg_();
   if (a === 'siswa_list') return siswaList_(r.kelas);
@@ -53,6 +56,7 @@ function route_(r) {
   if (a === 'heartbeat') return heartbeat_(r);
   if (a === 'kirim') return kirim_(r);
   if (a === 'admin_login') return adminLogin_(r.pin);
+  if (a === 'guru_bagian') return guruBagian_(r.token, r.bagian, r.kode);
   if (a === 'admin_monitor') return adminMonitor_(r.token);
   if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
@@ -76,11 +80,11 @@ function sheet_(n) {
 
 var CH = 30000;
 
-function cPut_(key, obj) {
+function cPut_(key, obj, ttl) {
   var s = JSON.stringify(obj), n = Math.ceil(s.length / CH) || 1, o = {};
   for (var i = 0; i < n; i++) o[key + '#' + i] = s.substr(i * CH, CH);
   o[key + '#n'] = String(n);
-  try { CacheService.getScriptCache().putAll(o, TTL); } catch (e) {}
+  try { CacheService.getScriptCache().putAll(o, ttl || TTL); } catch (e) {}
 }
 
 function cGet_(key) {
@@ -102,18 +106,43 @@ function clearCache() {
   CacheService.getScriptCache().removeAll(ks);
 }
 
+var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi'];
+
+// Samakan nama header (trim, tanpa beda huruf besar/kecil) dengan nama baku
+function canon_(x) {
+  var s = String(x == null ? '' : x).trim(), l = s.toLowerCase();
+  for (var i = 0; i < KANON_.length; i++) { if (KANON_[i].toLowerCase() === l) return KANON_[i]; }
+  return s;
+}
+
+// Ubah sel (string atau objek Date bawaan Sheets) menjadi string baku
+function cel_(head, c, disp) {
+  if (Object.prototype.toString.call(c) === '[object Date]') {
+    if (isNaN(c.getTime())) return String(disp || '');
+    if (head === 'Tanggal_Ujian') return Utilities.formatDate(c, TZ, 'yyyy-MM-dd');
+    if (head === 'Waktu_Mulai' || head === 'Waktu_Selesai') {
+      var m = hm_(disp);
+      return m !== null ? ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2) : Utilities.formatDate(c, TZ, 'HH:mm');
+    }
+    return String(disp || Utilities.formatDate(c, TZ, 'yyyy-MM-dd HH:mm'));
+  }
+  return String(c == null ? '' : c);
+}
+
 function table_(name) {
-  var k = 'tbl:' + name, t = cGet_(k);
+  var k = 'tbl:' + name, t = NOCACHE_ ? null : cGet_(k);
   if (t) return t;
-  var v = sheet_(name).getDataRange().getDisplayValues();
-  var h = v.shift();
+  var rng = sheet_(name).getDataRange(), dv = rng.getDisplayValues();
+  var v = (name === 'Penilaian' && rng.getValues) ? rng.getValues() : dv.map(function (r) { return r.slice(); });
+  var h = v.shift().map(function (x) { return canon_(x); }); dv.shift();
+  v = v.map(function (r, ri) { return r.map(function (c, i) { return cel_(h[i], c, dv[ri] && dv[ri][i]); }); });
   var rows = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
     var o = {};
     h.forEach(function (x, i) { o[x] = r[i]; });
     return o;
   });
   t = { h: h, rows: rows };
-  cPut_(k, t);
+  cPut_(k, t, (name === 'Info' || name === 'Penilaian') ? TTL_CEPAT : TTL);
   return t;
 }
 
@@ -163,17 +192,19 @@ function cekWaktu_(pen) {
   return { izin: false, kode: 'tutup', pesan: 'Akses ujian sudah ditutup (batas akhir ' + jam_(c) + ' WIB).' };
 }
 
+function aktif_(p) { return String(p.Status || '').trim().toLowerCase() === 'aktif'; }
+
 function penilaian_(kode) {
-  var r = table_('Penilaian').rows.filter(function (p) { return kode ? p.Kode_Penilaian === kode : p.Status === 'Aktif'; });
+  var r = table_('Penilaian').rows.filter(function (p) { return kode ? p.Kode_Penilaian === kode : aktif_(p); });
   if (!r.length) throw new Error('Penilaian aktif tidak ditemukan.');
-  if (r[0].Status !== 'Aktif') throw new Error('Penilaian ini belum aktif atau sudah selesai.');
+  if (!aktif_(r[0])) throw new Error('Penilaian ini belum aktif atau sudah selesai.');
   return r[0];
 }
 
 // ---------- Konfigurasi & siswa ----------
 function cfg_() {
   var i = info_();
-  var pen = table_('Penilaian').rows.filter(function (p) { return p.Status === 'Aktif'; })[0];
+  var pen = table_('Penilaian').rows.filter(aktif_)[0];
   var o = {
     ok: true,
     app: { nama: i.Nama_Web_App, sekolah: i.Sekolah, guru: i.Guru, tahun: i.Tahun_Pelajaran, semester: i.Semester },
@@ -478,6 +509,38 @@ function adminLogin_(pin) {
 
 function admin_(token) {
   if (!token || !CacheService.getScriptCache().get('adm:' + token)) throw new Error('Sesi admin berakhir. Silakan login ulang.');
+}
+
+// ---------- Mode verifikasi guru (hanya membaca BankSoal; tidak menulis Hasil/Monitoring) ----------
+function guruBagian_(token, bagian, kode) {
+  admin_(token);
+  var pens = table_('Penilaian').rows;
+  var pen = pens.filter(function (p) { return kode ? p.Kode_Penilaian === kode : aktif_(p); })[0] || pens[0];
+  if (!pen) throw new Error('Data penilaian tidak ditemukan.');
+  var nb = Number(pen.Jumlah_Bagian) || 4, bag = Number(bagian) || 1;
+  if (!(bag >= 1 && bag <= nb)) throw new Error('Bagian tidak valid.');
+  var by = {};
+  table_('BankSoal').rows.forEach(function (s) {
+    if (s.Kode_Penilaian === pen.Kode_Penilaian && Number(s.Bagian) === bag) (by[s.Nomor_Urut] = by[s.Nomor_Urut] || []).push(s);
+  });
+  var nomor = Object.keys(by).map(Number).sort(function (x, y) { return x - y; }).map(function (no) {
+    var seeds = by[no].sort(function (x, y) { return Number(x.Seed_ID) - Number(y.Seed_ID); }).map(function (s) {
+      var uraian = (s.Tipe || 'PG') === 'URAIAN';
+      var o = { seed: Number(s.Seed_ID), id: s.ID_Soal, no: no, tipe: s.Tipe || 'PG', kisi: s.Kisi_Kisi, pertanyaan: s.Pertanyaan,
+        gambar: s.Nama_File_Gambar || '', pembahasan: s.Pembahasan };
+      if (uraian) {
+        o.langkah = JSON.parse(s.Langkah_JSON || '[]').map(function (l) {
+          return { id: l.id, label: l.label, tipe: l.tipe, opsi: l.opsi, kunci: l.kunci };
+        });
+      } else {
+        o.opsi = ['A', 'B', 'C', 'D'].map(function (k) { return { k: k, t: s['Opsi_' + k] }; });
+        o.kunci = s.Kunci_Jawaban;
+      }
+      return o;
+    });
+    return { no: no, seeds: seeds };
+  });
+  return { ok: true, kode: pen.Kode_Penilaian, bagian: bag, jumlah_bagian: nb, nomor: nomor };
 }
 
 function adminMonitor_(token) {

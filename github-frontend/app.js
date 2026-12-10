@@ -16,7 +16,7 @@ function api(req) {
 }
 
 function show(id) {
-  ['v-kelas', 'v-nama', 'v-dash', 'v-soal', 'v-bahas'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
+  ['v-kelas', 'v-nama', 'v-dash', 'v-soal', 'v-bahas', 'v-guru'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
   window.scrollTo(0, 0);
 }
 
@@ -256,6 +256,133 @@ function kirimHbAkhir() {
     .then(function () { stopHb(); S.token = ''; muatDash(); });
 }
 
+// ---------- Mode verifikasi guru (tanpa PIN di URL; tidak menulis Hasil/Monitoring) ----------
+var G = { token: '', bag: 1, data: null, ni: 0, si: {}, klik: [] };
+
+function guruToken() {
+  var t = '';
+  try { t = sessionStorage.getItem('guru_token') || sessionStorage.getItem('adm_token') || ''; } catch (e) {}
+  return t;
+}
+
+function bukaModalGuru(pesan) {
+  $('g-pin').value = ''; $('g-pin-err').textContent = pesan || '';
+  $('m-guru').classList.add('on');
+  $('g-pin').focus();
+}
+
+function loginGuru() {
+  var pin = $('g-pin').value.trim();
+  if (!pin) { $('g-pin-err').textContent = 'Masukkan PIN admin.'; return; }
+  $('g-pin-ok').disabled = true; $('g-pin-err').textContent = '';
+  api({ action: 'admin_login', pin: pin }).then(function (d) {
+    $('g-pin').value = '';
+    try { sessionStorage.setItem('guru_token', d.token); } catch (e) {}
+    $('m-guru').classList.remove('on');
+    masukGuru(d.token);
+  }).catch(function (e) { $('g-pin-err').textContent = e.message; })
+    .then(function () { $('g-pin-ok').disabled = false; });
+}
+
+function masukGuru(token) {
+  G.token = token;
+  stopHb(); S.token = '';
+  $('banner').classList.add('hide');
+  document.body.classList.add('modeguru');
+  show('v-guru');
+  muatGuru(1);
+}
+
+function keluarGuru() {
+  G.token = '';
+  try { sessionStorage.removeItem('guru_token'); } catch (e) {}
+  document.body.classList.remove('modeguru');
+  location.href = location.pathname;
+}
+
+function muatGuru(bag) {
+  $('g-isi').textContent = 'Memuat...'; $('g-err').textContent = '';
+  api({ action: 'guru_bagian', token: G.token, bagian: bag }).then(function (d) {
+    G.data = d; G.bag = bag; G.ni = 0; G.si = {};
+    renderGuru();
+  }).catch(function (e) {
+    if (/Sesi admin berakhir/.test(e.message)) {
+      try { sessionStorage.removeItem('guru_token'); sessionStorage.removeItem('adm_token'); } catch (x) {}
+      G.token = '';
+      bukaModalGuru('Sesi berakhir. Masukkan PIN admin lagi.');
+    } else { $('g-isi').textContent = ''; $('g-err').textContent = e.message; }
+  });
+}
+
+function renderGuru() {
+  var d = G.data, nomor = d.nomor;
+  var nb = $('g-bag'); nb.innerHTML = '';
+  for (var b = 1; b <= d.jumlah_bagian; b++) {
+    (function (x) { nb.appendChild(h('button', { class: 'gtab' + (x === G.bag ? ' on' : ''), text: 'Bagian ' + x, onclick: function () { muatGuru(x); } })); })(b);
+  }
+  var sel = $('g-no'); sel.innerHTML = '';
+  nomor.forEach(function (n, i) { sel.appendChild(h('option', { value: String(i), text: 'No. ' + n.no })); });
+  if (!nomor.length) { $('g-isi').textContent = 'Tidak ada soal pada bagian ini.'; $('g-seed').innerHTML = ''; $('g-info').textContent = ''; return; }
+  sel.value = String(G.ni);
+  var n = nomor[G.ni], si = G.si[G.ni] || 0;
+  $('g-info').textContent = n.seeds.length + ' seed | nomor ' + (G.ni + 1) + ' / ' + nomor.length;
+  var st = $('g-seed'); st.innerHTML = '';
+  n.seeds.forEach(function (s, i) {
+    st.appendChild(h('button', { class: 'gtab' + (i === si ? ' on' : ''), text: 'Seed ' + s.seed, onclick: function () { G.si[G.ni] = i; renderGuru(); } }));
+  });
+  $('g-prev').disabled = G.ni === 0;
+  $('g-next').disabled = G.ni >= nomor.length - 1;
+  renderSeedGuru(n.seeds[si]);
+}
+
+function renderSeedGuru(s) {
+  var box = $('g-isi'); box.innerHTML = '';
+  box.appendChild(h('div', { class: 'mut', text: 'ID soal: ' + s.id + ' | Tipe: ' + s.tipe }));
+  if (s.kisi) { var ki = h('div', { class: 'kisi' }); ki.appendChild(h('b', { text: 'Kisi-kisi: ' })); ki.appendChild(document.createTextNode(s.kisi)); box.appendChild(ki); }
+  var tq = h('div', { class: 'mb', text: s.pertanyaan }); box.appendChild(tq); math(tq);
+  if (s.gambar) {
+    box.appendChild(h('img', { class: 'soalimg', src: imgUrl(s.gambar), alt: 'Gambar ' + s.gambar }));
+    box.appendChild(h('div', { class: 'mut', text: 'File gambar: ' + s.gambar }));
+  }
+  if (s.tipe === 'URAIAN') {
+    (s.langkah || []).forEach(function (l) {
+      var teks = l.label + ' | Kunci: ' + l.kunci;
+      if (l.tipe === 'pilih' && l.opsi) teks += ' | Pilihan: ' + l.opsi.map(function (o) { return (typeof o === 'object') ? (o.t || o.k) : o; }).join(' / ');
+      var t = h('div', { class: 'opsi benar', text: teks }, [h('span', { class: 'kbadge', text: 'Kunci' })]);
+      box.appendChild(t); math(t);
+    });
+  } else {
+    (s.opsi || []).forEach(function (o) {
+      var ok = o.k === s.kunci;
+      var kids = ok ? [h('span', { class: 'kbadge', text: 'Kunci Jawaban' })] : [];
+      var t = h('div', { class: 'opsi' + (ok ? ' benar' : ''), text: o.k + '. ' + o.t }, kids);
+      box.appendChild(t); math(t);
+    });
+  }
+  var pb = h('div', { class: 'bahas' }); pb.appendChild(h('b', { text: 'Pembahasan:' }));
+  var pt = h('div', { class: 'mb', text: s.pembahasan }); pb.appendChild(pt); box.appendChild(pb); math(pt);
+}
+
+$('jdl').onclick = function () {
+  var now = Date.now();
+  G.klik = G.klik.filter(function (t) { return now - t <= 3000; });
+  G.klik.push(now);
+  if (G.klik.length >= 5) { G.klik = []; bukaModalGuru(); }
+};
+$('g-pin-ok').onclick = loginGuru;
+$('g-pin').onkeydown = function (e) { if (e.key === 'Enter') loginGuru(); };
+$('g-pin-batal').onclick = function () { $('m-guru').classList.remove('on'); };
+$('g-keluar').onclick = keluarGuru;
+$('g-no').onchange = function () { G.ni = Number($('g-no').value) || 0; renderGuru(); };
+$('g-prev').onclick = function () { if (G.ni > 0) { G.ni--; renderGuru(); } };
+$('g-next').onclick = function () { if (G.data && G.ni < G.data.nomor.length - 1) { G.ni++; renderGuru(); } };
+
+function pulihGuru() {
+  if (!/[?&]mode=guru(&|$)/.test(location.search)) return;
+  var t = guruToken();
+  if (t) masukGuru(t); else bukaModalGuru();
+}
+
 // ---------- Pasang event ----------
 $('b-kembali-kelas').onclick = function () { show('v-kelas'); };
 $('b-prev').onclick = function () { if (S.hal > 0) { S.hal--; renderNama(); } };
@@ -271,3 +398,4 @@ $('p-sblm').onclick = function () { if (S.ridx > 0) { S.ridx--; tampilBahas(); }
 $('p-lanjut').onclick = lanjutBahas;
 
 init();
+pulihGuru();

@@ -44,6 +44,10 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
 .modal input{width:100%;font:inherit;font-size:1.3rem;letter-spacing:.2em;text-align:center;padding:10px;border:1px solid var(--bd);border-radius:8px}
 .bar{height:8px;background:#e5eaf5;border-radius:99px;overflow:hidden;margin:8px 0 14px}
 .bar i{display:block;height:100%;background:var(--pri)}
+.gbanner{background:#b42318;color:#fff;font-weight:700;text-align:center;padding:10px 12px;border-radius:10px;margin-bottom:12px}
+.gtab{padding:6px 14px;margin:0 6px 6px 0}
+.gtab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.kbadge{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:99px;font-size:.78rem;font-weight:700;background:var(--ok);color:#fff}
 .hide{display:none!important}
 </style>
 </head>
@@ -69,6 +73,16 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
     <p class="mut" id="d-info"></p>
     <p><b id="d-pen"></b></p>
     <div id="d-bagian"></div>
+  </section>
+
+  <section id="v-guru" class="card hide">
+    <div class="gbanner">MODE VERIFIKASI GURU (Simulasi - Hasil Tidak Disimpan ke Database)</div>
+    <div class="row"><b>Bagian:</b><span id="g-bag"></span><span class="sp"></span><button id="g-keluar">Keluar Mode Guru</button></div>
+    <div class="row"><label>Nomor soal <select id="g-no"></select></label><span class="sp"></span><span class="badge" id="g-info"></span></div>
+    <div class="row"><b>Seed:</b><span id="g-seed"></span></div>
+    <div id="g-isi"></div>
+    <div class="row" style="margin-top:14px"><button id="g-prev">&larr; Nomor sebelumnya</button><span class="sp"></span><button id="g-next" class="pri">Nomor berikutnya &rarr;</button></div>
+    <p class="err" id="g-err"></p>
   </section>
 
   <section id="v-soal" class="card hide">
@@ -100,6 +114,14 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
   <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ddmmyyyy">
   <p class="err" id="pin-err"></p>
   <div class="row"><button id="pin-batal">Batal</button><span class="sp"></span><button id="pin-ok" class="pri">Mulai</button></div>
+</div></div>
+
+<div id="m-guru" class="modal"><div class="card">
+  <h3>Mode Verifikasi Guru</h3>
+  <p class="mut">Masukkan PIN Admin.</p>
+  <input id="g-pin" type="password" autocomplete="off" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;">
+  <p class="err" id="g-pin-err"></p>
+  <div class="row"><button id="g-pin-batal">Batal</button><span class="sp"></span><button id="g-pin-ok" class="pri">Masuk</button></div>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
