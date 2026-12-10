@@ -55,9 +55,11 @@ function route_(r) {
   if (a === 'mulai') return mulai_(r);
   if (a === 'heartbeat') return heartbeat_(r);
   if (a === 'kirim') return kirim_(r);
+  if (a === 'selesaiPembahasan' || a === 'selesai_pembahasan') return selesaiPembahasan_(r);
+  if (a === 'admin_paket') return adminPaket_(r.token);
   if (a === 'admin_login') return adminLogin_(r.pin);
   if (a === 'guru_bagian') return guruBagian_(r.token, r.bagian, r.kode);
-  if (a === 'admin_monitor') return adminMonitor_(r.token);
+  if (a === 'admin_monitor') return adminMonitor_(r.token, r.kode);
   if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
   throw new Error('Aksi tidak dikenal: ' + a);
@@ -106,7 +108,7 @@ function clearCache() {
   CacheService.getScriptCache().removeAll(ks);
 }
 
-var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi'];
+var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi', 'Syarat_Kode_Penilaian'];
 
 // Samakan nama header (trim, tanpa beda huruf besar/kecil) dengan nama baku
 function canon_(x) {
@@ -212,6 +214,7 @@ function cfg_() {
     assetBase: i.GitHub_Asset_Base_URL || '',
     server_time: ts_()
   };
+  o.paket = table_('Penilaian').rows.filter(aktif_).map(ringkasPaket_);
   if (pen) {
     o.penilaian = { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian, mulai: pen.Waktu_Mulai, selesai: pen.Waktu_Selesai,
       toleransi: Number(pen.Toleransi_Waktu_Menit) || 0, tanggal: pen.Tanggal_Ujian, jumlah_bagian: Number(pen.Jumlah_Bagian) || 4 };
@@ -243,15 +246,51 @@ function hasilSiswa_(nipd, kode) {
   return out;
 }
 
+// ---------- Multi-penilaian & prasyarat ----------
+function ringkasPaket_(p) {
+  var sk = String(p.Syarat_Kode_Penilaian || '').trim(), sn = '', w;
+  if (sk) {
+    var sp = table_('Penilaian').rows.filter(function (x) { return x.Kode_Penilaian === sk; })[0];
+    sn = sp ? (sp.Nama_Penilaian || sk) : sk;
+  }
+  try { var c = cekWaktu_(p); w = { izin: c.izin, kode: c.kode, pesan: c.pesan, status: c.status || '' }; } catch (e) { w = { izin: false, kode: 'error', pesan: String(e.message) }; }
+  return { kode: p.Kode_Penilaian, nama: p.Nama_Penilaian, tanggal: p.Tanggal_Ujian, mulai: p.Waktu_Mulai, selesai: p.Waktu_Selesai,
+    toleransi: Number(p.Toleransi_Waktu_Menit) || 0, jumlah_bagian: Number(p.Jumlah_Bagian) || 4, syarat_kode: sk, syarat_nama: sn, waktu: w };
+}
+
+// Prasyarat: semua bagian pada penilaian syarat harus berstatus Selesai
+function syarat_(nipd, pen) {
+  var sk = String(pen.Syarat_Kode_Penilaian || '').trim();
+  if (!sk) return { ok: true, kode: '', nama: '' };
+  var sp = table_('Penilaian').rows.filter(function (x) { return x.Kode_Penilaian === sk; })[0];
+  if (!sp) return { ok: false, kode: sk, nama: sk, hilang: true };
+  var nb = Number(sp.Jumlah_Bagian) || 4, hs = hasilSiswa_(nipd, sk), ok = true;
+  for (var b = 1; b <= nb; b++) { if (!(hs[b] && hs[b].data[11] === 'Selesai')) ok = false; }
+  return { ok: ok, kode: sk, nama: sp.Nama_Penilaian || sk };
+}
+
+function pesanSyarat_(sy) {
+  return sy.hilang ? 'Penilaian syarat ' + sy.kode + ' tidak ditemukan di sheet Penilaian.' : 'Selesaikan terlebih dahulu ' + sy.nama;
+}
+
+function daftarPaket_(nipd) {
+  return table_('Penilaian').rows.filter(aktif_).map(function (p) {
+    var o = ringkasPaket_(p), sy = syarat_(nipd, p);
+    o.terkunci = !sy.ok;
+    o.pesan_kunci = sy.ok ? '' : pesanSyarat_(sy);
+    return o;
+  });
+}
+
 function siswaInfo_(nipd, kode) {
   var s = siswa_(nipd), pen = penilaian_(kode), nb = Number(pen.Jumlah_Bagian) || 4;
   var hs = hasilSiswa_(nipd, pen.Kode_Penilaian), st = [];
   for (var b = 1; b <= nb; b++) {
-    var h = hs[b], sel = h && h.data[11] === 'Selesai';
-    st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : 'Berjalan'), skor: sel ? Number(h.data[8]) : null });
+    var h = hs[b], sel = h && h.data[11] === 'Selesai', mnt = h && h.data[11] === 'Menunggu Pembahasan';
+    st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : (mnt ? 'Menunggu Pembahasan' : 'Berjalan')), skor: (sel || mnt) ? Number(h.data[8]) : null });
   }
   return { ok: true, siswa: { nipd: String(s.NIPD), nama: s.NAMA, nisn: s.NISN, kls: s.KLS, ruang: s.RUANG, no_peserta: s['NO-PESERTA'] },
-    penilaian: { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian }, bagian: st };
+    penilaian: { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian }, bagian: st, paket: daftarPaket_(nipd) };
 }
 
 // ---------- PIN & sesi ----------
@@ -429,14 +468,22 @@ function mulai_(r) {
   var s = siswa_(nipd);
   cekPin_(s, r.pin);
   var hs = hasilSiswa_(nipd, kode);
-  if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error('Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
+  if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error(hs[bag - 1] && hs[bag - 1].data[11] === 'Menunggu Pembahasan' ? 'Selesaikan pembahasan Bagian ' + (bag - 1) + ' terlebih dahulu.' : 'Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
   var token = Utilities.getUuid();
+  if (hs[bag] && hs[bag].data[11] === 'Menunggu Pembahasan') {
+    sesiSet_(nipd, kode, { token: token, bagian: bag });
+    kunci_(function () { mon_(s, kode, bag, 1, 'Membaca Pembahasan'); });
+    return { ok: true, selesai: false, menunggu: true, token: token, bagian: bag, skor: Number(hs[bag].data[8]),
+      review: review_(nipd, pen, bag, JSON.parse(hs[bag].data[9] || '{}')) };
+  }
   if (hs[bag] && hs[bag].data[11] === 'Selesai') {
     sesiSet_(nipd, kode, { token: token, bagian: bag });
     return { ok: true, selesai: true, token: token, bagian: bag, skor: Number(hs[bag].data[8]),
       review: review_(nipd, pen, bag, JSON.parse(hs[bag].data[9] || '{}')) };
   }
   var w = cekWaktu_(pen);
+  var sy = syarat_(nipd, pen);
+  if (!sy.ok) throw new Error(pesanSyarat_(sy));
   if (!w.izin) throw new Error(w.pesan);
   var statusWaktu = w.status;
   var paket = paket_(nipd, pen, bag);
@@ -449,6 +496,21 @@ function mulai_(r) {
   sesiSet_(nipd, kode, { token: token, bagian: bag });
   return { ok: true, selesai: false, token: token, bagian: bag, waktu: { kode: w.kode, pesan: w.pesan, status: statusWaktu },
     soal: paket.map(function (q, i) { return soalKlien_(q, nipd, pen, i + 1); }) };
+}
+
+// Siswa menuntaskan ceklis pembahasan: Menunggu Pembahasan -> Selesai
+function selesaiPembahasan_(r) {
+  var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
+  sesi_(nipd, kode, r.token, bag);
+  var s = siswa_(nipd);
+  kunci_(function () {
+    var h = hasilSiswa_(nipd, kode)[bag];
+    if (!h) throw new Error('Data pengerjaan tidak ditemukan.');
+    if (h.data[11] === 'Berjalan') throw new Error('Kirim jawaban Bagian ' + bag + ' terlebih dahulu.');
+    if (h.data[11] === 'Menunggu Pembahasan') { var v = h.data.slice(); v[11] = 'Selesai'; hasilTulis_(h.row, v); }
+    mon_(s, kode, bag, Number(r.soal_ke) || 0, 'Selesai Pembahasan Bagian ' + bag);
+  });
+  return { ok: true, bagian: bag, status: 'Selesai' };
 }
 
 function heartbeat_(r) {
@@ -483,9 +545,9 @@ function kirim_(r) {
   var hasil = kunci_(function () {
     var h = hasilSiswa_(nipd, kode)[bag];
     if (!h) throw new Error('Data pengerjaan tidak ditemukan. Mulai ulang bagian ini.');
-    if (h.data[11] === 'Selesai') return { skor: Number(h.data[8]), detail: JSON.parse(h.data[9] || '{}') };
+    if (h.data[11] === 'Selesai' || h.data[11] === 'Menunggu Pembahasan') return { skor: Number(h.data[8]), detail: JSON.parse(h.data[9] || '{}') };
     var v = h.data.slice();
-    v[1] = ts_(); v[8] = skor; v[9] = JSON.stringify(detail); v[11] = 'Selesai';
+    v[1] = ts_(); v[8] = skor; v[9] = JSON.stringify(detail); v[11] = 'Menunggu Pembahasan';
     hasilTulis_(h.row, v);
     mon_(s, kode, bag, paket.length, 'Membaca Pembahasan');
     return { skor: skor, detail: detail };
@@ -543,12 +605,23 @@ function guruBagian_(token, bagian, kode) {
   return { ok: true, kode: pen.Kode_Penilaian, bagian: bag, jumlah_bagian: nb, nomor: nomor };
 }
 
-function adminMonitor_(token) {
+function adminPaket_(token) {
+  admin_(token);
+  var rows = table_('Penilaian').rows.map(function (p) {
+    return { kode: p.Kode_Penilaian, nama: p.Nama_Penilaian, status: p.Status, aktif: aktif_(p), tanggal: p.Tanggal_Ujian,
+      mulai: p.Waktu_Mulai, selesai: p.Waktu_Selesai, syarat_kode: String(p.Syarat_Kode_Penilaian || '').trim() };
+  });
+  var akt = rows.filter(function (x) { return x.aktif; });
+  var def = akt.length ? akt[akt.length - 1].kode : (rows.length ? rows[rows.length - 1].kode : '');
+  return { ok: true, paket: rows, default: def };
+}
+
+function adminMonitor_(token, kode) {
   admin_(token);
   var v = sheet_('Monitoring').getDataRange().getDisplayValues();
   v.shift();
   var now = new Date().getTime();
-  var rows = v.filter(function (r) { return r[0] !== ''; }).map(function (r) {
+  var rows = v.filter(function (r) { return r[0] !== '' && (!kode || r[4] === kode); }).map(function (r) {
     var t = new Date(String(r[8]).replace(' ', 'T') + '+07:00').getTime();
     var detik = isNaN(t) ? null : Math.max(0, Math.round((now - t) / 1000));
     return { nipd: r[0], nama: r[1], kls: r[2], ruang: r[3], bagian: Number(r[5]) || 0, soal_ke: Number(r[6]) || 0,
@@ -564,14 +637,14 @@ function adminRekap_(token, kode) {
   for (i = 1; i < v.length; i++) {
     if (v[i][2] !== k) continue;
     var m = map[v[i][3]] = map[v[i][3]] || {};
-    m[Number(v[i][7])] = { skor: v[i][8] === '' ? null : Number(v[i][8]), selesai: v[i][11] === 'Selesai', waktu: v[i][10] };
+    m[Number(v[i][7])] = { skor: v[i][8] === '' ? null : Number(v[i][8]), selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
   }
   var rows = table_('Siswa').rows.map(function (s) {
     var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
     for (var j = 1; j <= nb; j++) {
       var x = m[j];
       if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
-      if (x && x.selesai) { b.push(x.skor); sum += x.skor; done++; } else b.push(null);
+      if (x && (x.selesai || x.menunggu)) { b.push(x.skor); sum += x.skor; if (x.selesai) done++; } else b.push(null);
     }
     return { nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
       nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
