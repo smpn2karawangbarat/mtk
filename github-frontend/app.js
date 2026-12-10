@@ -1,6 +1,6 @@
 /* Penilaian MTK Online - Frontend siswa (GitHub Pages) */
 // Isi dengan URL Web App GAS (berakhiran /exec)
-var API_URL = 'GANTI_DENGAN_URL_WEB_APP_GAS/exec';
+var API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA/exec';
 
 var S = {
   cfg: null, kelas: '', daftar: [], hal: 0, per: 10,
