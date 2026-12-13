@@ -1,6 +1,6 @@
 # PROGRES - Penilaian MTK Online
 
-Terakhir diperbarui: 2026-12-11. Perbarui file ini setiap selesai mengerjakan satu bagian.
+Terakhir diperbarui: 2026-12-13. Perbarui file ini setiap selesai mengerjakan satu bagian.
 
 ## Sudah selesai
 - [x] Data siswa: 255 siswa, kelas 8.A sampai 8.F, PIN siswa `ddmmyyyy` (semua 8 digit).
@@ -16,6 +16,7 @@ Terakhir diperbarui: 2026-12-11. Perbarui file ini setiap selesai mengerjakan sa
 - [x] (selesai 2026-12-11) `python tools/build_gas_frontend.py` dijalankan ulang (`Index.html` dan `Admin.html` diperbarui).
 - [x] (selesai 2026-12-11) `AGENTS.md` dibuat di root (ringkasan aturan proyek, tanpa PIN admin). `AGENTS.md` dan `#1.WAJIB-BACA-PENTING.md` ada di `.gitignore`, jadi tidak ikut repo publik.
 - [x] (selesai 2026-12-11) Commit `530bd81` (`.gitignore` dan `gas-backend/Code.js`) sudah di-push ke `origin/main`.
+- [x] (selesai 2026-12-13) **UX Perbaikan Status Pembahasan**: Ganti label "Menunggu Pembahasan" → "Wajib Baca Pembahasan" (badge kuning warning), tombol → "Buka Pembahasan →", tambah banner info global, perbaiki error message backend. File diubah: `github-frontend/app.js`, `github-frontend/index.html`, `gas-backend/Code.js`. Frontend GAS di-rebuild (`Index.html`, `Admin.html`).
 
 ## Catatan / keputusan
 - Tahun Pelajaran **2026/2027** (sesuai dokumen kunci resmi), bukan 2025/2026 seperti brief awal.

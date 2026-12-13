@@ -99,14 +99,31 @@ function muatDash() {
     $('d-info').textContent = 'NISN ' + d.siswa.nisn + ' | No. Peserta ' + d.siswa.no_peserta + ' | Kelas ' + d.siswa.kls + ' | Ruang ' + d.siswa.ruang;
     $('d-pen').textContent = d.penilaian.nama;
     var box = $('d-bagian'); box.innerHTML = '';
+    
+    // Banner info global untuk status pembahasan
+    var needsPembahasan = d.bagian.some(function (b) { return b.status === 'Menunggu Pembahasan'; });
+    if (needsPembahasan) {
+      box.appendChild(h('div', { class: 'card', style: 'background:#fffbea;border:2px solid #f59e0b;margin-bottom:16px' }, [
+        h('div', { style: 'display:flex;align-items:center;gap:8px' }, [
+          h('span', { text: '⚠️', style: 'font-size:1.5rem' }),
+          h('div', {}, [
+            h('b', { text: 'Penting: ', style: 'color:#b45309' }),
+            h('span', { text: 'Anda tidak dapat melanjutkan ke Bagian berikutnya sebelum membuka pembahasan dan mencentang kedua kotak konfirmasi (✓ Memahami & ✓ Mencatat) pada bagian sebelumnya.', style: 'color:#78350f' })
+          ])
+        ])
+      ]));
+    }
+    
     d.bagian.forEach(function (b, i) {
       var prevOk = i === 0 || d.bagian[i - 1].status === 'Selesai';
-      var lbl = b.status === 'Selesai' ? 'Lihat Pembahasan' : (b.status === 'Berjalan' ? 'Lanjutkan' : 'Mulai');
+      var isWajibBaca = b.status === 'Menunggu Pembahasan';
+      var lbl = b.status === 'Selesai' ? 'Lihat Pembahasan' : (isWajibBaca ? 'Buka Pembahasan →' : (b.status === 'Berjalan' ? 'Lanjutkan' : 'Mulai'));
       var btn = h('button', { class: 'pri', text: lbl, onclick: function () { mintaPin(b.bagian); } });
       btn.disabled = !prevOk;
-      var ket = b.status === 'Selesai' ? 'Skor ' + b.skor : b.status;
+      var ket = b.status === 'Selesai' ? 'Skor ' + b.skor : (isWajibBaca ? 'Wajib Baca Pembahasan' : b.status);
+      var badgeClass = 'badge' + (b.status === 'Selesai' ? ' ok' : (isWajibBaca ? ' warn' : ''));
       box.appendChild(h('div', { class: 'card' }, [
-        h('div', { class: 'row' }, [h('b', { text: 'Bagian ' + b.bagian }), h('span', { class: 'badge' + (b.status === 'Selesai' ? ' ok' : ''), text: ket }), h('span', { class: 'sp' }), btn])
+        h('div', { class: 'row' }, [h('b', { text: 'Bagian ' + b.bagian }), h('span', { class: badgeClass, text: ket }), h('span', { class: 'sp' }), btn])
       ]));
     });
   }).catch(function (e) { $('d-bagian').textContent = e.message; });

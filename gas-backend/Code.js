@@ -468,7 +468,7 @@ function mulai_(r) {
   var s = siswa_(nipd);
   cekPin_(s, r.pin);
   var hs = hasilSiswa_(nipd, kode);
-  if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error(hs[bag - 1] && hs[bag - 1].data[11] === 'Menunggu Pembahasan' ? 'Selesaikan pembahasan Bagian ' + (bag - 1) + ' terlebih dahulu.' : 'Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
+  if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error(hs[bag - 1] && hs[bag - 1].data[11] === 'Menunggu Pembahasan' ? 'Buka dan selesaikan pembahasan Bagian ' + (bag - 1) + ' terlebih dahulu (centang 2 kotak konfirmasi).' : 'Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
   var token = Utilities.getUuid();
   if (hs[bag] && hs[bag].data[11] === 'Menunggu Pembahasan') {
     sesiSet_(nipd, kode, { token: token, bagian: bag });
