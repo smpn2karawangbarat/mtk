@@ -182,12 +182,34 @@ function bukaApp() {
   api({ action: 'config' }).then(function (c) {
     A.kelas = c.kelas || [];
     A.kode = c.penilaian ? c.penilaian.kode : '';
+    pasangPaket();
     isiSelect($('m-kls'), A.kelas, 'Semua kelas');
     isiSelect($('r-kls'), A.kelas, 'Semua kelas');
     muatMon();
     muatRekap();
     aturTimer();
   }).catch(function (e) { $('m-info').textContent = e.message; });
+}
+
+// ---------- Pilihan penilaian (paket) ----------
+function pasangPaket() {
+  api({ action: 'admin_paket', token: A.token }).then(function (d) {
+    var aktif = d.paket.filter(function (p) { return p.aktif; });
+    if (aktif.length < 2) return;
+    var lama = A.kode;
+    A.kode = d.default || A.kode;
+    var sel = $('a-paket');
+    if (!sel) {
+      sel = h('select', { id: 'a-paket' });
+      var wrap = h('div', { class: 'row', style: 'margin:8px 0' }, [h('b', { text: 'Penilaian: ' }), sel]);
+      $('v-app').insertBefore(wrap, $('v-app').firstChild);
+      sel.onchange = function () { A.kode = sel.value; muatMon(); muatRekap(); };
+    }
+    sel.innerHTML = '';
+    aktif.forEach(function (p) { sel.appendChild(h('option', { value: p.kode, text: p.nama + ' (' + p.kode + ')' })); });
+    sel.value = A.kode;
+    if (A.kode !== lama) { muatMon(); muatRekap(); }
+  }).catch(function () {});
 }
 
 // ---------- Tab ----------
@@ -216,7 +238,7 @@ function statusMon(r) {
 
 function muatMon() {
   if (!A.token) return;
-  api({ action: 'admin_monitor', token: A.token }).then(function (d) {
+  api({ action: 'admin_monitor', token: A.token, kode: A.kode }).then(function (d) {
     A.mon = d.rows;
     $('waktu').textContent = 'Waktu server: ' + d.server_time + ' WIB';
     renderMon();
@@ -358,7 +380,7 @@ $('b-sinkron').onclick = function () {
     $('a-info').textContent = 'Cache dibersihkan. Data dimuat ulang dari Sheet.';
     return api({ action: 'config', nocache: 1 });
   }).then(function (c) {
-    A.kode = c.penilaian ? c.penilaian.kode : A.kode;
+    A.kode = A.kode || (c.penilaian ? c.penilaian.kode : '');
     muatMon(); muatRekap();
   }).catch(function (e) { $('a-info').textContent = e.message; })
     .then(function () { $('b-sinkron').disabled = false; });

@@ -108,7 +108,7 @@ function clearCache() {
   CacheService.getScriptCache().removeAll(ks);
 }
 
-var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi', 'Syarat_Kode_Penilaian'];
+var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi', 'Syarat_Kode_Penilaian', 'Kategori', 'Pernyataan_JSON', 'Tingkat_Kesukaran'];
 
 // Samakan nama header (trim, tanpa beda huruf besar/kecil) dengan nama baku
 function canon_(x) {
@@ -310,7 +310,10 @@ function cekPin_(s, pin) {
   c.remove(k);
 }
 
-function sesiSet_(nipd, kode, o) { CacheService.getScriptCache().put('sesi:' + nipd + ':' + kode, JSON.stringify(o), SESI_TTL); }
+function sesiSet_(nipd, kode, o) {
+  o.kat = kategori_(nipd); // kategori dikunci selama sesi agar paket soal saat kirim sama dengan saat mulai
+  CacheService.getScriptCache().put('sesi:' + nipd + ':' + kode, JSON.stringify(o), SESI_TTL);
+}
 
 function sesi_(nipd, kode, token, bag) {
   var v = CacheService.getScriptCache().get('sesi:' + nipd + ':' + kode), o = v ? JSON.parse(v) : null;
@@ -350,15 +353,50 @@ function urut_(o) {
 }
 
 // ---------- Paket soal ----------
-function paket_(nipd, pen, bagian) {
+// Kategori siswa: A = Mahir, B = Menengah, C = Dasar (kosong/tidak dikenal = B)
+var BOBOT_KAT_ = {
+  A: { 'Sulit': 60, 'Sedang': 25, 'Asli': 10, 'Mudah': 5 },
+  B: { 'Sedang': 50, 'Asli': 25, 'Mudah': 15, 'Sulit': 10 },
+  C: { 'Mudah': 60, 'Sedang': 25, 'Asli': 15, 'Sulit': 0 }
+};
+
+function kategori_(nipd) {
+  var k = String(siswa_(nipd).Kategori || '').trim().toUpperCase();
+  return BOBOT_KAT_[k] ? k : 'B';
+}
+
+// Seed 1 = soal asli; seed lain memakai kolom Tingkat_Kesukaran (Mudah/Sedang/Sulit)
+function peranSeed_(s) { return Number(s.Seed_ID) === 1 ? 'Asli' : String(s.Tingkat_Kesukaran || '').trim(); }
+
+// Pemilihan adaptif hanya bila semua seed pada nomor itu memiliki Tingkat_Kesukaran valid
+function adaptif_(l) {
+  return l.length > 1 && l.every(function (s) { return ['Mudah', 'Sedang', 'Sulit'].indexOf(String(s.Tingkat_Kesukaran || '').trim()) >= 0; });
+}
+
+// Deterministic weighted random selection: PRNG berbasis NIPD + Kode_Penilaian + Nomor_Soal
+function pilihAdaptif_(l, kat, nipd, kode, no) {
+  var w = BOBOT_KAT_[kat], tot = 0;
+  var bobot = l.map(function (s) { var b = w[peranSeed_(s)] || 0; tot += b; return b; });
+  if (tot <= 0) return l[hash_(nipd + '|' + kode + '|' + no) % l.length];
+  var x = rng_(nipd + '|' + kode + '|' + no + '|adaptif')() * tot, acc = 0, i;
+  for (i = 0; i < l.length; i++) { acc += bobot[i]; if (bobot[i] > 0 && x < acc) return l[i]; }
+  for (i = l.length - 1; i >= 0; i--) { if (bobot[i] > 0) return l[i]; }
+  return l[0];
+}
+
+function pernyataan_(s) { return JSON.parse(s.Pernyataan_JSON || '[]'); }
+
+function paket_(nipd, pen, bagian, kat) {
   var bank = table_('BankSoal').rows.filter(function (s) {
     return s.Kode_Penilaian === pen.Kode_Penilaian && Number(s.Bagian) === bagian;
   });
   var by = {};
   bank.forEach(function (s) { (by[s.Nomor_Urut] = by[s.Nomor_Urut] || []).push(s); });
   var nos = Object.keys(by).map(Number).sort(function (a, b) { return a - b; });
+  kat = kat || kategori_(nipd);
   var pilih = nos.map(function (no) {
     var l = by[no].sort(function (x, y) { return Number(x.Seed_ID) - Number(y.Seed_ID); });
+    if (adaptif_(l)) return pilihAdaptif_(l, kat, nipd, pen.Kode_Penilaian, no);
     return l[hash_(nipd + '|' + pen.Kode_Penilaian + '|' + no) % l.length];
   });
   if (pen.Acak_Soal === 'Ya') pilih = shuf_(pilih, nipd + '|' + pen.Kode_Penilaian + '|urut|' + bagian);
@@ -383,7 +421,9 @@ function langkah_(s, nipd, pen) {
 function soalKlien_(s, nipd, pen, urut) {
   var q = { id: s.ID_Soal, no: Number(s.Nomor_Urut), urut: urut, tipe: s.Tipe || 'PG', kisi: s.Kisi_Kisi,
     pertanyaan: s.Pertanyaan, gambar: s.Nama_File_Gambar || '' };
-  if (q.tipe === 'URAIAN') {
+  if (q.tipe === 'BENAR_SALAH') {
+    q.pernyataan = pernyataan_(s).map(function (p) { return { id: p.id, t: p.t }; });
+  } else if (q.tipe === 'URAIAN') {
     q.langkah = langkah_(s, nipd, pen).map(function (l) {
       var o = { id: l.id, label: l.label, tipe: l.tipe };
       if (l.tipe === 'pilih') o.opsi = l.opsi;
@@ -413,6 +453,29 @@ function cocok_(l, v) {
 
 function nilai_(s, nipd, pen, jaw) {
   var bobot = Number(s.Bobot) || 1;
+  if (s.Tipe === 'CHECKBOX') {
+    var kn = String(s.Kunci_Jawaban || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var kd = [];
+    opsiPG_(s, nipd, pen).forEach(function (x) { if (kn.indexOf(x.asli) >= 0) kd.push(x.k); });
+    var jw = (Object.prototype.toString.call(jaw) === '[object Array]' ? jaw : []).filter(function (x, i, a) {
+      return typeof x === 'string' && x.length === 1 && 'ABCD'.indexOf(x) >= 0 && a.indexOf(x) === i;
+    }).sort();
+    kd.sort();
+    var bc = kd.length > 0 && kd.join() === jw.join();
+    return { benar: bc, poin: bc ? 1 : 0, bobot: bobot, jawab: jw, kunci: kd };
+  }
+  if (s.Tipe === 'BENAR_SALAH') {
+    var dt = [], sm = true;
+    pernyataan_(s).forEach(function (p) {
+      var v = (jaw && typeof jaw === 'object') ? jaw[p.id] : undefined;
+      if (v === 'B' || v === 'true') v = true; else if (v === 'S' || v === 'false') v = false;
+      var ok2 = (v === true || v === false) && v === p.k;
+      if (!ok2) sm = false;
+      dt.push({ id: p.id, t: p.t, jawab: v === true ? 'B' : (v === false ? 'S' : ''), kunci: p.k ? 'B' : 'S', benar: ok2 });
+    });
+    var bs = sm && dt.length > 0;
+    return { benar: bs, poin: bs ? 1 : 0, bobot: bobot, pernyataan: dt };
+  }
   if ((s.Tipe || 'PG') === 'URAIAN') {
     var tot = 0, ok = 0, det = [];
     langkah_(s, nipd, pen).forEach(function (l) {
@@ -532,7 +595,7 @@ function heartbeat_(r) {
 function kirim_(r) {
   var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
   sesi_(nipd, kode, r.token, bag);
-  var s = siswa_(nipd), jaw = r.jawaban || {}, paket = paket_(nipd, pen, bag);
+  var s = siswa_(nipd), jaw = r.jawaban || {}, paket = paket_(nipd, pen, bag, sesi_(nipd, kode, r.token, bag).kat);
   var tot = 0, ok = 0, ids = [], simpan = {};
   paket.forEach(function (q) {
     var n = nilai_(q, nipd, pen, jaw[q.ID_Soal]);
@@ -589,7 +652,7 @@ function guruBagian_(token, bagian, kode) {
     var seeds = by[no].sort(function (x, y) { return Number(x.Seed_ID) - Number(y.Seed_ID); }).map(function (s) {
       var uraian = (s.Tipe || 'PG') === 'URAIAN';
       var o = { seed: Number(s.Seed_ID), id: s.ID_Soal, no: no, tipe: s.Tipe || 'PG', kisi: s.Kisi_Kisi, pertanyaan: s.Pertanyaan,
-        gambar: s.Nama_File_Gambar || '', pembahasan: s.Pembahasan };
+        gambar: s.Nama_File_Gambar || '', pembahasan: s.Pembahasan, tingkat: s.Tingkat_Kesukaran || '' };
       if (uraian) {
         o.langkah = JSON.parse(s.Langkah_JSON || '[]').map(function (l) {
           return { id: l.id, label: l.label, tipe: l.tipe, opsi: l.opsi, kunci: l.kunci };
@@ -597,6 +660,11 @@ function guruBagian_(token, bagian, kode) {
       } else {
         o.opsi = ['A', 'B', 'C', 'D'].map(function (k) { return { k: k, t: s['Opsi_' + k] }; });
         o.kunci = s.Kunci_Jawaban;
+        if (s.Tipe === 'BENAR_SALAH') {
+          delete o.opsi;
+          o.pernyataan = pernyataan_(s).map(function (p) { return { id: p.id, t: p.t, k: p.k }; });
+          o.kunci = o.pernyataan.map(function (p) { return p.k ? 'B' : 'S'; }).join(',');
+        }
       }
       return o;
     });

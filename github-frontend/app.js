@@ -86,6 +86,7 @@ function renderNama() {
 
 function pilihSiswa(s) {
   S.siswa = s;
+  S.kode = '';
   muatDash();
 }
 
@@ -94,11 +95,24 @@ function muatDash() {
   $('d-nama').textContent = S.siswa.nama;
   $('d-info').textContent = 'Kelas ' + S.siswa.kls + ' | Ruang ' + S.siswa.ruang;
   $('d-bagian').textContent = 'Memuat...';
-  api({ action: 'siswa_info', nipd: S.siswa.nipd }).then(function (d) {
+  api({ action: 'siswa_info', nipd: S.siswa.nipd, kode: S.kode }).then(function (d) {
     S.info = d;
     $('d-info').textContent = 'NISN ' + d.siswa.nisn + ' | No. Peserta ' + d.siswa.no_peserta + ' | Kelas ' + d.siswa.kls + ' | Ruang ' + d.siswa.ruang;
     $('d-pen').textContent = d.penilaian.nama;
     var box = $('d-bagian'); box.innerHTML = '';
+    S.kode = d.penilaian.kode;
+    if (d.paket && d.paket.length > 1) {
+      var pk = h('div', { class: 'row', style: 'margin-bottom:12px' }, [h('b', { text: 'Penilaian: ' })]);
+      d.paket.forEach(function (p) {
+        var bp = h('button', { class: 'gtab' + (p.kode === S.kode ? ' on' : ''), text: p.nama + (p.terkunci ? ' (terkunci)' : '') });
+        bp.onclick = function () {
+          if (p.terkunci) { alert(p.pesan_kunci || 'Penilaian ini belum dapat dibuka.'); return; }
+          S.kode = p.kode; muatDash();
+        };
+        pk.appendChild(bp);
+      });
+      box.appendChild(pk);
+    }
     
     // Banner info global untuk status pembahasan
     var needsPembahasan = d.bagian.some(function (b) { return b.status === 'Menunggu Pembahasan'; });
@@ -142,11 +156,19 @@ function kirimPin() {
   var pin = $('pin').value.trim();
   if (!/^[0-9]{8}$/.test(pin)) { $('pin-err').textContent = 'PIN harus 8 digit angka (ddmmyyyy).'; return; }
   $('pin-ok').disabled = true; $('pin-err').textContent = '';
-  api({ action: 'mulai', nipd: S.siswa.nipd, bagian: S.bag, pin: pin }).then(function (d) {
+  api({ action: 'mulai', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, pin: pin }).then(function (d) {
     $('m-pin').classList.remove('on');
     S.token = d.token;
-    if (d.selesai) { S.review = d.review; S.ridx = 0; S.bahasMode = true; tampilBahas(d.skor); }
-    else { S.soal = d.soal; S.idx = 0; S.jawab = {}; S.bahasMode = false; if (d.waktu && d.waktu.pesan) alert(d.waktu.pesan); mulaiHb('Sedang Mengerjakan'); tampilSoal(); }
+    if (d.selesai || d.menunggu) {
+      S.review = d.review; S.ridx = 0; S.bahasMode = !!d.selesai;
+      if (d.menunggu) mulaiHb('Membaca Pembahasan');
+      tampilBahas(d.skor);
+    } else {
+      S.soal = d.soal; S.idx = 0; S.jawab = {}; S.bahasMode = false;
+      if (d.waktu && d.waktu.pesan) alert(d.waktu.pesan);
+      mulaiHb('Sedang Mengerjakan');
+      tampilSoal();
+    }
   }).catch(function (e) { $('pin-err').textContent = e.message; })
     .then(function () { $('pin-ok').disabled = false; });
 }
@@ -160,7 +182,7 @@ function mulaiHb(status) {
 }
 function kirimHb() {
   if (!S.token) return;
-  api({ action: 'heartbeat', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, status: S.hbStatus, soal_ke: S.idx + 1 }).catch(function () {});
+  api({ action: 'heartbeat', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, status: S.hbStatus, soal_ke: S.idx + 1 }).catch(function () {});
 }
 function stopHb() { if (S.hb) clearInterval(S.hb); S.hb = null; }
 
@@ -179,7 +201,39 @@ function tampilSoal() {
   var im = $('s-img'); im.innerHTML = '';
   if (q.gambar) im.appendChild(h('img', { class: 'soalimg', src: imgUrl(q.gambar), alt: 'Gambar soal ' + q.no }));
   var j = $('s-jawab'); j.innerHTML = '';
-  if (q.tipe === 'URAIAN') {
+  if (q.tipe === 'CHECKBOX') {
+    S.jawab[q.id] = S.jawab[q.id] || [];
+    j.appendChild(h('div', { class: 'mut', text: 'Pilih semua jawaban yang benar (boleh lebih dari satu).' }));
+    q.opsi.forEach(function (o) {
+      var chk = h('input', { type: 'checkbox' });
+      chk.checked = S.jawab[q.id].indexOf(o.k) >= 0;
+      var lbl = h('span', { text: o.k + '. ' + o.t });
+      var wrap = h('label', { class: 'chkopsi' + (chk.checked ? ' sel' : '') }, [chk, lbl]);
+      chk.onchange = function () {
+        var arr = (S.jawab[q.id] || []).filter(function (x) { return x !== o.k; });
+        if (chk.checked) arr.push(o.k);
+        S.jawab[q.id] = arr.sort();
+        wrap.classList.toggle('sel', chk.checked);
+      };
+      j.appendChild(wrap);
+      math(lbl);
+    });
+  } else if (q.tipe === 'BENAR_SALAH') {
+    S.jawab[q.id] = S.jawab[q.id] || {};
+    var tb = h('table', { class: 'tbs' });
+    tb.appendChild(h('tr', {}, [h('th', { text: 'Pernyataan' }), h('th', { text: 'Benar' }), h('th', { text: 'Salah' })]));
+    q.pernyataan.forEach(function (p) {
+      var nm = 'bs-' + q.id + '-' + p.id, cur = S.jawab[q.id][p.id];
+      var rb = h('input', { type: 'radio', name: nm }), rs = h('input', { type: 'radio', name: nm });
+      rb.checked = cur === 'B'; rs.checked = cur === 'S';
+      rb.onchange = function () { if (rb.checked) S.jawab[q.id][p.id] = 'B'; };
+      rs.onchange = function () { if (rs.checked) S.jawab[q.id][p.id] = 'S'; };
+      var tt = h('td', { text: p.t });
+      tb.appendChild(h('tr', {}, [tt, h('td', { class: 'c' }, [rb]), h('td', { class: 'c' }, [rs])]));
+      math(tt);
+    });
+    j.appendChild(tb);
+  } else if (q.tipe === 'URAIAN') {
     S.jawab[q.id] = S.jawab[q.id] || {};
     q.langkah.forEach(function (l) {
       var inp;
@@ -212,13 +266,15 @@ function lanjutSoal() {
   if (S.idx < n - 1) { S.idx++; tampilSoal(); return; }
   var kosong = S.soal.filter(function (q) {
     var a = S.jawab[q.id];
+    if (q.tipe === 'CHECKBOX') return !a || !a.length;
+    if (q.tipe === 'BENAR_SALAH') return !a || q.pernyataan.some(function (p) { return !a[p.id]; });
     if (q.tipe === 'URAIAN') return !a || !Object.keys(a).some(function (k) { return String(a[k]).trim() !== ''; });
     return !a;
   }).length;
   var msg = (kosong ? kosong + ' soal belum dijawab. ' : '') + 'Kirim jawaban Bagian ' + S.bag + '? Setelah dikirim tidak bisa diubah.';
   if (!confirm(msg)) return;
   $('b-lanjut').disabled = true;
-  api({ action: 'kirim', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, jawaban: S.jawab }).then(function (d) {
+  api({ action: 'kirim', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jawaban: S.jawab }).then(function (d) {
     S.review = d.review; S.ridx = 0; S.bahasMode = false;
     mulaiHb('Membaca Pembahasan');
     tampilBahas(d.skor);
@@ -239,7 +295,19 @@ function tampilBahas(skor) {
   var tq = h('div', { class: 'mb', text: q.pertanyaan }); box.appendChild(tq); math(tq);
   if (q.gambar) box.appendChild(h('img', { class: 'soalimg', src: imgUrl(q.gambar), alt: 'Gambar soal' }));
   var hs = r.hasil;
-  if (q.tipe === 'URAIAN') {
+  if (q.tipe === 'CHECKBOX') {
+    var kn = hs.kunci || [], jw = hs.jawab || [];
+    q.opsi.forEach(function (o) {
+      var inK = kn.indexOf(o.k) >= 0, inJ = jw.indexOf(o.k) >= 0;
+      var t = h('div', { class: 'opsi' + (inK ? ' benar' : (inJ ? ' salah' : '')), text: o.k + '. ' + o.t + (inJ ? '   (dipilih)' : '') + (inK ? '   (kunci)' : '') });
+      box.appendChild(t); math(t);
+    });
+  } else if (q.tipe === 'BENAR_SALAH') {
+    (hs.pernyataan || []).forEach(function (p) {
+      var t = h('div', { class: 'opsi ' + (p.benar ? 'benar' : 'salah'), text: p.t + ' | Jawabanmu: ' + (p.jawab === '' ? '(kosong)' : (p.jawab === 'B' ? 'Benar' : 'Salah')) + ' | Kunci: ' + (p.kunci === 'B' ? 'Benar' : 'Salah') });
+      box.appendChild(t); math(t);
+    });
+  } else if (q.tipe === 'URAIAN') {
     (hs.langkah || []).forEach(function (l) {
       var t = h('div', { class: 'opsi ' + (l.benar ? 'benar' : 'salah'), text: l.label + ' | Jawabanmu: ' + (l.jawab === '' ? '(kosong)' : l.jawab) + ' | Kunci: ' + l.kunci });
       box.appendChild(t); math(t);
@@ -269,12 +337,14 @@ function lanjutBahas() {
 
 function kirimHbAkhir() {
   S.hbStatus = 'Selesai';
-  api({ action: 'heartbeat', nipd: S.siswa.nipd, bagian: S.bag, token: S.token, status: 'Selesai', soal_ke: S.review.length }).catch(function () {})
-    .then(function () { stopHb(); S.token = ''; muatDash(); });
+  $('p-lanjut').disabled = true;
+  api({ action: 'selesaiPembahasan', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, soal_ke: S.review.length })
+    .then(function () { stopHb(); S.token = ''; muatDash(); })
+    .catch(function (e) { alert(e.message); $('p-lanjut').disabled = false; });
 }
 
 // ---------- Mode verifikasi guru (tanpa PIN di URL; tidak menulis Hasil/Monitoring) ----------
-var G = { token: '', bag: 1, data: null, ni: 0, si: {}, klik: [] };
+var G = { token: '', kode: '', bag: 1, data: null, ni: 0, si: {}, klik: [] };
 
 function guruToken() {
   var t = '';
@@ -319,7 +389,7 @@ function keluarGuru() {
 
 function muatGuru(bag) {
   $('g-isi').textContent = 'Memuat...'; $('g-err').textContent = '';
-  api({ action: 'guru_bagian', token: G.token, bagian: bag }).then(function (d) {
+  api({ action: 'guru_bagian', token: G.token, bagian: bag, kode: G.kode }).then(function (d) {
     G.data = d; G.bag = bag; G.ni = 0; G.si = {};
     renderGuru();
   }).catch(function (e) {
@@ -336,6 +406,12 @@ function renderGuru() {
   var nb = $('g-bag'); nb.innerHTML = '';
   for (var b = 1; b <= d.jumlah_bagian; b++) {
     (function (x) { nb.appendChild(h('button', { class: 'gtab' + (x === G.bag ? ' on' : ''), text: 'Bagian ' + x, onclick: function () { muatGuru(x); } })); })(b);
+  }
+  if (S.cfg && S.cfg.paket && S.cfg.paket.length > 1) {
+    nb.appendChild(h('span', { class: 'mut', text: ' | Paket: ' }));
+    S.cfg.paket.forEach(function (p) {
+      nb.appendChild(h('button', { class: 'gtab' + (p.kode === d.kode ? ' on' : ''), text: p.kode, onclick: function () { G.kode = p.kode; muatGuru(1); } }));
+    });
   }
   var sel = $('g-no'); sel.innerHTML = '';
   nomor.forEach(function (n, i) { sel.appendChild(h('option', { value: String(i), text: 'No. ' + n.no })); });
@@ -354,14 +430,26 @@ function renderGuru() {
 
 function renderSeedGuru(s) {
   var box = $('g-isi'); box.innerHTML = '';
-  box.appendChild(h('div', { class: 'mut', text: 'ID soal: ' + s.id + ' | Tipe: ' + s.tipe }));
+  box.appendChild(h('div', { class: 'mut', text: 'ID soal: ' + s.id + ' | Tipe: ' + s.tipe + (s.tingkat ? ' | Tingkat: ' + s.tingkat : '') }));
   if (s.kisi) { var ki = h('div', { class: 'kisi' }); ki.appendChild(h('b', { text: 'Kisi-kisi: ' })); ki.appendChild(document.createTextNode(s.kisi)); box.appendChild(ki); }
   var tq = h('div', { class: 'mb', text: s.pertanyaan }); box.appendChild(tq); math(tq);
   if (s.gambar) {
     box.appendChild(h('img', { class: 'soalimg', src: imgUrl(s.gambar), alt: 'Gambar ' + s.gambar }));
     box.appendChild(h('div', { class: 'mut', text: 'File gambar: ' + s.gambar }));
   }
-  if (s.tipe === 'URAIAN') {
+  if (s.tipe === 'CHECKBOX') {
+    var kk = String(s.kunci || '').split(',');
+    (s.opsi || []).forEach(function (o) {
+      var ok = kk.indexOf(o.k) >= 0;
+      var t = h('div', { class: 'opsi' + (ok ? ' benar' : ''), text: o.k + '. ' + o.t }, ok ? [h('span', { class: 'kbadge', text: 'Kunci' })] : []);
+      box.appendChild(t); math(t);
+    });
+  } else if (s.tipe === 'BENAR_SALAH') {
+    (s.pernyataan || []).forEach(function (p) {
+      var t = h('div', { class: 'opsi benar', text: p.t }, [h('span', { class: 'kbadge', text: p.k ? 'Benar' : 'Salah' })]);
+      box.appendChild(t); math(t);
+    });
+  } else if (s.tipe === 'URAIAN') {
     (s.langkah || []).forEach(function (l) {
       var teks = l.label + ' | Kunci: ' + l.kunci;
       if (l.tipe === 'pilih' && l.opsi) teks += ' | Pilihan: ' + l.opsi.map(function (o) { return (typeof o === 'object') ? (o.t || o.k) : o; }).join(' / ');
