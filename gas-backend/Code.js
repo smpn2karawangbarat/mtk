@@ -111,7 +111,7 @@ function clearCache() {
   CacheService.getScriptCache().removeAll(ks);
 }
 
-var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi', 'Syarat_Kode_Penilaian', 'Kategori', 'Pernyataan_JSON', 'Tingkat_Kesukaran', 'No', 'NIPD', 'Nama Lengkap', 'Kelas', 'Kode Penilaian', 'Info Status', 'Tipe', 'Log_Pelanggaran'];
+var KANON_ = ['Key', 'Value', 'Kode_Penilaian', 'Nama_Penilaian', 'Tanggal_Ujian', 'Waktu_Mulai', 'Waktu_Selesai', 'Toleransi_Waktu_Menit', 'Status', 'Jumlah_Bagian', 'Acak_Soal', 'Acak_Opsi', 'Syarat_Kode_Penilaian', 'Kategori', 'Pernyataan_JSON', 'Tingkat_Kesukaran', 'No', 'NIPD', 'Nama_Lengkap', 'Kelas', 'Kode_Penilaian', 'Info_Status', 'Tipe', 'Log_Pelanggaran'];
 
 // Samakan nama header (trim, tanpa beda huruf besar/kecil) dengan nama baku
 function canon_(x) {
@@ -290,11 +290,11 @@ function statusSiswa_(nipd, kode) {
   if (!ss_().getSheetByName('Status')) return [];
   var n = String(nipd || '').trim(), k = String(kode || '').trim();
   var rows = table_('Status').rows.filter(function (r) {
-    return String(r.NIPD || '').trim() === n && String(r['Kode Penilaian'] || '').trim() === k;
+    return String(r.NIPD || '').trim() === n && String(r.Kode_Penilaian || '').trim() === k;
   });
   return rows.map(function (r) {
     var t = Number(r.Tipe) || 2;
-    return { pesan: String(r['Info Status'] || '').trim(), tipe: t };
+    return { pesan: String(r.Info_Status || '').trim(), tipe: t };
   }).filter(function (x) { return x.pesan !== ''; });
 }
 
