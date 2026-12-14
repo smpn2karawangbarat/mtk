@@ -57,6 +57,29 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
 .tbs th{background:#f0f4ff;font-size:.9rem}
 .tbs th:nth-child(n+2),.tbs td.c{text-align:center;width:72px}
 .tbs input{width:20px;height:20px;cursor:pointer}
+button.sec{background:#f3f4f6;color:#374151;border-color:#d1d5db}
+button.sec:hover{background:#e5e7eb}
+.status-badge{padding:10px 14px;border-radius:10px;margin:8px 0 12px;font-size:.9rem;font-weight:500;line-height:1.4;border:1px solid transparent}
+.st-t1{background:#EFF6FF;color:#1D4ED8;border-color:#BFDBFE}
+.st-t2{background:#F3F4F6;color:#374151;border-color:#D1D5DB}
+.st-t3{background:#FEF3C7;color:#B45309;border-color:#FDE68A}
+.st-t4{background:#FEE2E2;color:#B91C1C;border-color:#FECACA;font-weight:600}
+.ac-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin-bottom:10px;font-size:.82rem;color:var(--mut)}
+.anticheat{-webkit-user-select:none;user-select:none}
+.anticheat input,.anticheat textarea,.anticheat select{-webkit-user-select:text;user-select:text}
+#toast-container{position:fixed;top:16px;right:16px;left:16px;max-width:380px;margin-left:auto;z-index:9999;pointer-events:none;display:flex;flex-direction:column;gap:8px}
+.toast{pointer-events:auto;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease}
+.toast.on{opacity:1;transform:translateY(0)}
+.toast.success{background:#059669}
+.toast.info{background:#2563eb}
+.toast.warning{background:#d97706}
+.toast.error{background:#dc2626}
+.cmodal{position:fixed;inset:0;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10000;opacity:0;transition:opacity .18s ease}
+.cmodal.on{opacity:1}
+.cmodal .ccard{background:#fff;border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 16px 36px rgba(0,0,0,.22);transform:scale(.95);transition:transform .18s ease}
+.cmodal.on .ccard{transform:scale(1)}
+.cmodal h3{margin:0 0 8px;font-size:1.08rem}
+.cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
 .hide{display:none!important}
 </style>
 </head>
@@ -95,13 +118,14 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
   </section>
 
   <section id="v-soal" class="card hide">
+    <div id="s-ac-bar" class="ac-bar hide"><span id="s-ac-txt">Mode Ujian Terpantau Aktif</span><span class="sp"></span><button id="b-fs" type="button" style="padding:4px 10px;font-size:.8rem">Layar Penuh</button></div>
     <div class="row"><b id="s-judul"></b><span class="sp"></span><span class="badge" id="s-no"></span></div>
     <div class="bar"><i id="s-bar"></i></div>
     <div id="s-kisi" class="kisi"></div>
     <div id="s-tanya" class="mb"></div>
     <div id="s-img"></div>
     <div id="s-jawab"></div>
-    <div class="row" style="margin-top:14px"><button id="b-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="b-lanjut" class="pri">Berikutnya &rarr;</button></div>
+    <div class="row" style="margin-top:14px"><button id="b-tunda" class="sec">Tunda</button><button id="b-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="b-lanjut" class="pri">Berikutnya &rarr;</button></div>
     <p class="err" id="s-err"></p>
   </section>
 
@@ -132,6 +156,16 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
   <p class="err" id="g-pin-err"></p>
   <div class="row"><button id="g-pin-batal">Batal</button><span class="sp"></span><button id="g-pin-ok" class="pri">Masuk</button></div>
 </div></div>
+
+<div id="m-login-siswa" class="modal"><div class="card">
+  <h3 id="login-judul">PIN Masuk</h3>
+  <p class="mut">Masukkan tanggal lahir format <b>ddmmyyyy</b> (contoh: 15082010)</p>
+  <input id="login-pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="ddmmyyyy">
+  <p class="err" id="login-err"></p>
+  <div class="row"><button id="login-batal">Batal</button><span class="sp"></span><button id="login-ok" class="pri">Masuk</button></div>
+</div></div>
+
+<div id="toast-container"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>

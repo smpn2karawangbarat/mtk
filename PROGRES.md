@@ -1,13 +1,13 @@
 # PROGRES - Penilaian MTK Online
 
-Terakhir diperbarui: 2026-12-13. Perbarui file ini setiap selesai mengerjakan satu bagian.
+Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan satu bagian.
 
 ## Sudah selesai
 - [x] Data siswa: 255 siswa, kelas 8.A sampai 8.F, PIN siswa `ddmmyyyy` (semua 8 digit).
 - [x] Bank soal PSAS_GANJIL_8: 105 seed (35 nomor x 3 seed), data di `tools/data/bagian1..4.json`.
 - [x] 21 gambar soal PSAS_GANJIL_8 di `github-frontend/assets/soal/`.
 - [x] Audit kunci jawaban: PG nomor 1-30 dan uraian 31-35 (seed 1) sama dengan `docs/4. KUNCI JAWABAN MATEMATIKA KLS 8 PSAS 2627.docx`.
-- [x] Database template: `database-template/database_penilaian_mtk.xlsx` (sheet Info, Siswa, Penilaian, BankSoal, Hasil, Monitoring).
+- [x] Database template: `database-template/database_penilaian_mtk.xlsx` (sheet Info, Siswa, Penilaian, BankSoal, Hasil, Monitoring, Status).
 - [x] Backend GAS: `gas-backend/Code.js` (API `apiHandle`, validasi PIN tiap Bagian 1-4, kunci 5x salah, jam ujian WIB, admin monitor dan rekap).
 - [x] PIN Admin sudah diset lewat `tools/build_db.py` (nilai: lihat sheet `Info`, key `PIN_Admin`).
 - [x] Smoke test: `node tools/smoke_test.js` lulus semua (ekspektasi skor Bagian 4 kini dihitung dinamis).
@@ -26,6 +26,26 @@ Terakhir diperbarui: 2026-12-13. Perbarui file ini setiap selesai mengerjakan sa
   - **Testing**: Smoke test extended untuk PS_GANJIL_8 (syarat enforcement, 4 tipe soal, adaptive kategori, session lock). **SEMUA PENGUJIAN LULUS (128/128)**.
   - **Build**: `tools/build_db.py` updated, `database_penilaian_mtk.xlsx` regenerated (205 soal total), `tools/data/db_dump.json` regenerated, `gas-backend/Index.html` & `Admin.html` rebuilt.
   - Dokumentasi: `DEPLOY-AGENDA-2-PS8.md`.
+- [x] (selesai 2026-12-14) **Backend 5 Fitur Baru - SELESAI**:
+  - **Sheet "Status"**: Kolom `No | NIPD | Nama Lengkap | Kelas | Kode Penilaian | Info Status | Tipe` (1=Info biru, 2=Standar abu, 3=Peringatan kuning, 4=Harus merah).
+  - **Kolom Log_Pelanggaran**: Ditambahkan ke sheet `Hasil` (kolom 13) dan `Monitoring` (kolom 10), format: `jenis@waktu||jenis@waktu`.
+  - **Endpoint `login_siswa`**: PIN Masuk gerbang dashboard (5 wrong -> 5 min lock), return token untuk cache `sessionStorage`.
+  - **Endpoint `tunda`**: Simpan jawaban sementara, status tetap `Berjalan`, frontend dapat restore saat "Lanjutkan".
+  - **Endpoint `log_pelanggaran`**: Catat pelanggaran anti-cheat ke cache + sheet (tab_switch, exit_fullscreen, copy_attempt, dll).
+  - **Update `mulai_()`**: Return `jawaban_awal` untuk restore jawaban yang di-tunda.
+  - **Update `siswaInfo_()`**: Return `status_info` array `[{pesan, tipe}]` untuk badge di dashboard.
+  - **Update `daftarPaket_()`**: Menyertakan `status_info` per paket penilaian.
+  - **Update `mon_()` dan `hasilTulis_()`**: Support parameter `logPelanggaran` opsional, auto-create kolom jika belum ada.
+  - File diubah: `gas-backend/Code.js`, `tools/build_db.py`.
+  - Database rebuilt: `database_penilaian_mtk.xlsx` (7 sheet: Info, Siswa, Penilaian, BankSoal, Hasil, Monitoring, Status).
+- [x] (selesai 2026-12-14) **Frontend 5 Fitur Baru - SELESAI**:
+  - **Custom Toast & Modal CSS**: Ganti semua `alert()` & `confirm()` di `app.js` dan `admin.js` dengan Toast (success/info/warning/error) dan async `showConfirm()`.
+  - **PIN Masuk Gerbang Dashboard**: Modal 8 digit `ddmmyyyy` setelah siswa klik nama, validasi ke endpoint `login_siswa`, token di-cache di `sessionStorage`.
+  - **Badge Sheet "Status"**: Render `status_info` di dashboard dengan 4 warna (1=Biru Info, 2=Abu Standar, 3=Kuning Peringatan, 4=Merah Harus).
+  - **Anti-Cheat Browser Guard (Info Log Saja)**: 8 event listeners (visibilitychange, blur, fullscreen, copy/paste/contextmenu, keyboard shortcuts), kirim log ke `log_pelanggaran` tanpa lock/kick siswa.
+  - **Tombol "Tunda"**: Ganti tombol "Batal" menjadi "Tunda", simpan jawaban sementara via endpoint `tunda`, restore `jawaban_awal` + `idx_awal` saat "Lanjutkan".
+  - File diubah: `github-frontend/app.js` (500+ baris), `github-frontend/admin.js`, `github-frontend/index.html`, `github-frontend/admin.html`.
+  - CSS added: `.toast`, `.cmodal`, `.status-badge`, `.ac-bar`, `.anticheat` styles.
 
 ## Catatan / keputusan
 - Tahun Pelajaran **2026/2027** (sesuai dokumen kunci resmi), bukan 2025/2026 seperti brief awal.
@@ -34,12 +54,22 @@ Terakhir diperbarui: 2026-12-13. Perbarui file ini setiap selesai mengerjakan sa
 - `GitHub_Asset_Base_URL` di sheet `Info` sudah diisi: `https://raw.githubusercontent.com/smpn2karawangbarat/mtk/main/github-frontend/assets/soal/`.
 - **Seed architecture PS_GANJIL_8**: Seed 1 = Asli (tingkat dari analisis butir), Seed 2 = Mudah, Seed 3 = Sedang, Seed 4 = Sulit. Backend memakai weighted random selection berdasarkan Kategori siswa (A/B/C) dan kolom `Tingkat_Kesukaran`.
 - **Kategori siswa**: A = Mahir (preferensi Sulit), B = Menengah (default, preferensi Sedang), C = Dasar (preferensi Mudah, tidak pernah Sulit). Kolom `Kategori` di sheet `Siswa` kosong = default B.
+- **5 Fitur Baru**: Backend 100% selesai (2026-12-14). Frontend 100% selesai (2026-12-14). Siap untuk build GAS frontend, smoke test extension, dan deployment.
+
+## Update Fitur Kedepan
+- **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)
 
 ## Tugas berikutnya
 ### Frontend GitHub (`github-frontend/`)
 - [x] (selesai 2026-12-10, belum diuji dengan URL API asli) `index.html` + `app.js`: pilih kelas -> daftar nama (pagination) -> dashboard info siswa -> PIN tiap Bagian 1-4 -> soal satu per satu (kisi-kisi, pertanyaan, gambar, opsi acak, KaTeX) -> pembahasan dengan 2 checkbox wajib.
 - [x] (selesai 2026-12-10, belum diuji dengan URL API asli) `admin.html` + `admin.js`: login PIN admin -> Live Monitoring (filter kelas dan ruang) -> Rekap Nilai 255 siswa + export Excel/CSV.
 - [x] (selesai 2026-12-13) CHECKBOX UI, BENAR_SALAH UI, multi-penilaian tab pilihan paket.
+- [x] (selesai 2026-12-14) **5 Fitur Baru - Frontend SELESAI**:
+  - [x] Custom Toast & Modal Dialog (ganti semua `alert()` dan `confirm()` dengan komponen CSS modern).
+  - [x] Modal PIN Masuk siswa (setelah pilih nama, sebelum dashboard), cache token di `sessionStorage`.
+  - [x] Render badge `status_info` di dashboard (4 warna berbeda per tipe 1-4).
+  - [x] Anti-Cheat Browser Guard (8 event listeners: visibilitychange, blur, fullscreen, copy/paste, contextmenu, keyboard shortcuts, info log saja tanpa lock).
+  - [x] Tombol "Tunda" (ganti "Batal", simpan progres, restore jawaban saat "Lanjutkan").
 
 ### Frontend GAS (`gas-backend/`)
 - [x] (selesai 2026-12-10, sintaks sudah dicek, belum diuji di GAS asli) `Index.html` (alur siswa), dibangkitkan dari `github-frontend/index.html` + `app.js` lewat `python tools/build_gas_frontend.py`. Gambar soal diambil dari `assetBase` (`GitHub_Asset_Base_URL`).
@@ -49,9 +79,18 @@ Terakhir diperbarui: 2026-12-13. Perbarui file ini setiap selesai mengerjakan sa
 - [ ] Setelah deploy @5, URL `/exec` belum dibuka dan diuji langsung (siswa dan `?page=admin`).
 - [x] `doGet` sudah memakai `XFrameOptionsMode.ALLOWALL` (siap embed Google Sites). Aturan Deployment ID sudah tertulis di `README.md` dan `#1.WAJIB-BACA-PENTING.md`.
 - Catatan: setelah mengubah `github-frontend/`, jalankan ulang `python tools/build_gas_frontend.py` agar `Index.html` dan `Admin.html` ikut diperbarui.
+- [ ] **Deploy versi baru** (setelah frontend 5 fitur selesai): `clasp push && clasp deploy -i AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA -d "5 Fitur: Anti-Cheat, Status, PIN Masuk, Toast, Tunda"`
+
+### Testing
+- [ ] Extend `tools/smoke_test.js` untuk 5 fitur baru:
+  - Test `login_siswa` (PIN salah 5x -> lock 5 menit)
+  - Test `tunda` + `mulai` lagi (jawaban ter-restore)
+  - Test `log_pelanggaran` (jumlah increment, format log benar)
+  - Test `status_info` badge (tipe 1-4 render benar)
+- [ ] Manual test browser: Toast, Confirm, Anti-cheat, PIN Masuk, Tunda, Badge.
 
 ### Penutup
 - [x] (selesai 2026-12-13) `GitHub_Asset_Base_URL` sudah diisi di `tools/build_db.py`.
 - [ ] Uji end-to-end di Google Sheets + GAS asli setelah deploy manual.
-- [ ] Sheet produksi: sinkronkan skema baru (kolom `Kategori`, `Pernyataan_JSON`, `Tingkat_Kesukaran`, baris `PS_GANJIL_8`, 100 soal PS_GANJIL_8). Lihat `DEPLOY-AGENDA-2-PS8.md` untuk opsi (import ulang vs manual insert).
+- [ ] Sheet produksi: sinkronkan skema baru (kolom `Kategori`, `Pernyataan_JSON`, `Tingkat_Kesukaran`, `Log_Pelanggaran`, sheet `Status`, baris `PS_GANJIL_8`, 100 soal PS_GANJIL_8). Lihat `DEPLOY-AGENDA-2-PS8.md` untuk opsi (import ulang vs manual insert).
 - [x] (selesai 2026-12-10) Pembahasan uraian no. 35 dilengkapi untuk ketiga seed: penjabaran, penyederhanaan, pemfaktoran `(l - l0)(l + p) = 0`, dan alasan akar negatif ditolak. Sumber: `tools/gen_bagian4.py`. Database dan `db_dump.json` sudah dibangun ulang, smoke test lulus.

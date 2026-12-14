@@ -1,12 +1,12 @@
-/* Penilaian MTK Online - Frontend siswa (GitHub Pages) */
-// Isi dengan URL Web App GAS (berakhiran /exec)
+/* Penilaian MTK Online - Frontend siswa dengan 5 Fitur Baru */
 var API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA/exec';
 
 var S = {
   cfg: null, kelas: '', daftar: [], hal: 0, per: 10,
   siswa: null, info: null, bag: 0, pin: '',
-  soal: [], idx: 0, jawab: {}, token: '', review: [], ridx: 0, hb: null, bahasMode: false
+  soal: [], idx: 0, jawab: {}, jawabanAwal: {}, token: '', review: [], ridx: 0, hb: null, bahasMode: false
 };
+var AC = { aktif: false, pelanggaran: 0, fullscreenAsked: false };
 var $ = function (id) { return document.getElementById(id); };
 
 function api(req) {
@@ -15,6 +15,80 @@ function api(req) {
     .then(function (d) { if (!d.ok) throw new Error(d.error || 'Terjadi kesalahan.'); return d; });
 }
 
+// ========== Toast & Modal ==========
+var Toast = (function () {
+  var container = null;
+  function init() {
+    if (container) return;
+    container = $('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      document.body.appendChild(container);
+    }
+  }
+  function show(msg, type, dur) {
+    init();
+    var toast = document.createElement('div');
+    toast.className = 'toast ' + (type || 'info');
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(function () { toast.classList.add('on'); }, 10);
+    setTimeout(function () {
+      toast.classList.remove('on');
+      setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
+    }, dur || 3500);
+  }
+  return {
+    success: function (m, d) { show(m, 'success', d); },
+    info: function (m, d) { show(m, 'info', d); },
+    warning: function (m, d) { show(m, 'warning', d); },
+    error: function (m, d) { show(m, 'error', d); }
+  };
+})();
+
+function showConfirm(title, message, opts) {
+  return new Promise(function (resolve) {
+    opts = opts || {};
+    var overlay = document.createElement('div');
+    overlay.className = 'cmodal';
+    var card = document.createElement('div');
+    card.className = 'ccard';
+    var h3 = document.createElement('h3');
+    h3.textContent = title;
+    var p = document.createElement('p');
+    p.textContent = message;
+    var row = document.createElement('div');
+    row.className = 'row';
+    row.style.marginTop = '16px';
+    var btnC = document.createElement('button');
+    btnC.textContent = opts.cancelText || 'Batal';
+    btnC.onclick = function () { close(false); };
+    var sp = document.createElement('span');
+    sp.className = 'sp';
+    var btnOk = document.createElement('button');
+    btnOk.className = opts.okDanger ? 'pri' : 'pri';
+    if (opts.okDanger) btnOk.style.cssText = 'background:#dc2626;border-color:#dc2626';
+    btnOk.textContent = opts.okText || 'OK';
+    btnOk.onclick = function () { close(true); };
+    row.appendChild(btnC);
+    row.appendChild(sp);
+    row.appendChild(btnOk);
+    card.appendChild(h3);
+    card.appendChild(p);
+    card.appendChild(row);
+    overlay.appendChild(card);
+    overlay.onclick = function (e) { if (e.target === overlay) close(false); };
+    document.body.appendChild(overlay);
+    setTimeout(function () { overlay.classList.add('on'); btnOk.focus(); }, 10);
+    function close(result) {
+      overlay.classList.remove('on');
+      setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); resolve(result); }, 180);
+    }
+  });
+}
+
+// ========== Helper ==========
 function show(id) {
   ['v-kelas', 'v-nama', 'v-dash', 'v-soal', 'v-bahas', 'v-guru'].forEach(function (v) { $(v).classList.toggle('hide', v !== id); });
   window.scrollTo(0, 0);
@@ -43,7 +117,7 @@ function imgUrl(nama) {
   return base + (base.slice(-1) === '/' ? '' : '/') + nama;
 }
 
-// ---------- Awal ----------
+// ========== Awal ==========
 function init() {
   api({ action: 'config' }).then(function (c) {
     S.cfg = c;
@@ -60,6 +134,7 @@ function init() {
     var g = $('kelas'); g.innerHTML = '';
     c.kelas.forEach(function (k) { g.appendChild(h('button', { class: 'kls', text: k, onclick: function () { pilihKelas(k); } })); });
   }).catch(function (e) {
+    Toast.error('Gagal memuat: ' + e.message);
     $('kelas').textContent = 'Gagal memuat: ' + e.message + ' (periksa API_URL di app.js)';
   });
 }
@@ -70,7 +145,7 @@ function pilihKelas(k) {
   show('v-nama');
   $('j-nama').textContent = 'Kelas ' + k + ' - Pilih Nama';
   api({ action: 'siswa_list', kelas: k }).then(function (d) { S.daftar = d.siswa; renderNama(); })
-    .catch(function (e) { $('daftar').textContent = e.message; });
+    .catch(function (e) { $('daftar').textContent = e.message; Toast.error(e.message); });
 }
 
 function renderNama() {
@@ -84,12 +159,42 @@ function renderNama() {
   $('b-next').disabled = S.hal >= total - 1;
 }
 
+// ========== PIN Masuk Siswa ==========
 function pilihSiswa(s) {
   S.siswa = s;
-  S.kode = '';
-  muatDash();
+  var loginToken = '';
+  try { loginToken = sessionStorage.getItem('login_' + s.nipd) || ''; } catch (e) {}
+  if (loginToken) {
+    S.kode = '';
+    muatDash();
+  } else {
+    bukaModalPinMasuk(s);
+  }
 }
 
+function bukaModalPinMasuk(s) {
+  $('login-judul').textContent = 'PIN Masuk - ' + s.nama;
+  $('login-pin').value = '';
+  $('login-err').textContent = '';
+  $('m-login-siswa').classList.add('on');
+  $('login-pin').focus();
+}
+
+function kirimPinMasuk() {
+  var pin = $('login-pin').value.trim();
+  if (!/^[0-9]{8}$/.test(pin)) { $('login-err').textContent = 'PIN harus 8 digit angka (ddmmyyyy).'; return; }
+  $('login-ok').disabled = true; $('login-err').textContent = '';
+  api({ action: 'login_siswa', nipd: S.siswa.nipd, pin: pin }).then(function (d) {
+    try { sessionStorage.setItem('login_' + S.siswa.nipd, d.token); } catch (e) {}
+    $('m-login-siswa').classList.remove('on');
+    S.kode = '';
+    Toast.success('Selamat datang, ' + d.nama + '!');
+    muatDash();
+  }).catch(function (e) { $('login-err').textContent = e.message; })
+    .then(function () { $('login-ok').disabled = false; });
+}
+
+// ========== Dashboard dengan Badge Status ==========
 function muatDash() {
   show('v-dash');
   $('d-nama').textContent = S.siswa.nama;
@@ -106,7 +211,7 @@ function muatDash() {
       d.paket.forEach(function (p) {
         var bp = h('button', { class: 'gtab' + (p.kode === S.kode ? ' on' : ''), text: p.nama + (p.terkunci ? ' (terkunci)' : '') });
         bp.onclick = function () {
-          if (p.terkunci) { alert(p.pesan_kunci || 'Penilaian ini belum dapat dibuka.'); return; }
+          if (p.terkunci) { Toast.warning(p.pesan_kunci || 'Penilaian ini belum dapat dibuka.'); return; }
           S.kode = p.kode; muatDash();
         };
         pk.appendChild(bp);
@@ -114,7 +219,14 @@ function muatDash() {
       box.appendChild(pk);
     }
     
-    // Banner info global untuk status pembahasan
+    // Badge Status Info
+    if (d.status_info && d.status_info.length > 0) {
+      d.status_info.forEach(function (st) {
+        var badge = h('div', { class: 'status-badge st-t' + (st.tipe || 2), text: st.pesan });
+        box.appendChild(badge);
+      });
+    }
+    
     var needsPembahasan = d.bagian.some(function (b) { return b.status === 'Menunggu Pembahasan'; });
     if (needsPembahasan) {
       box.appendChild(h('div', { class: 'card', style: 'background:#fffbea;border:2px solid #f59e0b;margin-bottom:16px' }, [
@@ -140,10 +252,10 @@ function muatDash() {
         h('div', { class: 'row' }, [h('b', { text: 'Bagian ' + b.bagian }), h('span', { class: badgeClass, text: ket }), h('span', { class: 'sp' }), btn])
       ]));
     });
-  }).catch(function (e) { $('d-bagian').textContent = e.message; });
+  }).catch(function (e) { $('d-bagian').textContent = e.message; Toast.error(e.message); });
 }
 
-// ---------- PIN tiap bagian ----------
+// ========== PIN Ujian ==========
 function mintaPin(bag) {
   S.bag = bag;
   $('pin-j').textContent = 'Verifikasi PIN - Bagian ' + bag;
@@ -164,8 +276,13 @@ function kirimPin() {
       if (d.menunggu) mulaiHb('Membaca Pembahasan');
       tampilBahas(d.skor);
     } else {
-      S.soal = d.soal; S.idx = 0; S.jawab = {}; S.bahasMode = false;
-      if (d.waktu && d.waktu.pesan) alert(d.waktu.pesan);
+      S.soal = d.soal;
+      S.idx = d.idx_awal || 0;
+      S.jawab = {};
+      S.jawabanAwal = d.jawaban_awal || {};
+      AC.pelanggaran = d.pelanggaran_awal || 0;
+      S.bahasMode = false;
+      if (d.waktu && d.waktu.pesan) Toast.info(d.waktu.pesan);
       mulaiHb('Sedang Mengerjakan');
       tampilSoal();
     }
@@ -173,7 +290,7 @@ function kirimPin() {
     .then(function () { $('pin-ok').disabled = false; });
 }
 
-// ---------- Heartbeat ----------
+// ========== Heartbeat ==========
 function mulaiHb(status) {
   S.hbStatus = status;
   if (S.hb) clearInterval(S.hb);
@@ -186,12 +303,121 @@ function kirimHb() {
 }
 function stopHb() { if (S.hb) clearInterval(S.hb); S.hb = null; }
 
-// ---------- Soal ----------
+// ========== Anti-Cheat (Info Log Saja) ==========
+function aktifkanAntiCheat() {
+  if (AC.aktif) return;
+  AC.aktif = true;
+  $('s-ac-bar').classList.remove('hide');
+  $('s-ac-txt').textContent = 'Mode Ujian Terpantau Aktif' + (AC.pelanggaran > 0 ? ' (' + AC.pelanggaran + ' log tercatat)' : '');
+  document.body.classList.add('anticheat');
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('blur', handleWindowBlur);
+  document.addEventListener('fullscreenchange', handleFullscreenChange);
+  document.addEventListener('copy', preventCopy);
+  document.addEventListener('cut', preventCopy);
+  document.addEventListener('paste', preventPaste);
+  document.addEventListener('contextmenu', preventContext);
+  document.addEventListener('keydown', preventShortcuts);
+  if (document.documentElement.requestFullscreen && !AC.fullscreenAsked) {
+    AC.fullscreenAsked = true;
+    setTimeout(function () {
+      showConfirm('Mode Layar Penuh', 'Untuk pengalaman ujian terbaik, aktifkan mode layar penuh?', { okText: 'Aktifkan', cancelText: 'Nanti' })
+        .then(function (ok) { if (ok) { try { document.documentElement.requestFullscreen(); } catch (e) {} } });
+    }, 500);
+  }
+}
+
+function nonaktifkanAntiCheat() {
+  if (!AC.aktif) return;
+  AC.aktif = false;
+  $('s-ac-bar').classList.add('hide');
+  document.body.classList.remove('anticheat');
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('blur', handleWindowBlur);
+  document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  document.removeEventListener('copy', preventCopy);
+  document.removeEventListener('cut', preventCopy);
+  document.removeEventListener('paste', preventPaste);
+  document.removeEventListener('contextmenu', preventContext);
+  document.removeEventListener('keydown', preventShortcuts);
+  if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
+}
+
+function handleVisibilityChange() {
+  if (document.hidden && AC.aktif) logPelanggaran('tab_switch');
+}
+function handleWindowBlur() {
+  if (AC.aktif) logPelanggaran('window_blur');
+}
+function handleFullscreenChange() {
+  if (!document.fullscreenElement && AC.aktif && AC.fullscreenAsked) logPelanggaran('exit_fullscreen');
+}
+function preventCopy(e) {
+  var t = e.target;
+  if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
+  e.preventDefault();
+  if (AC.aktif) logPelanggaran('copy_attempt');
+}
+function preventPaste(e) {
+  var t = e.target;
+  if (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    if (AC.aktif) logPelanggaran('paste_attempt');
+  }
+}
+function preventContext(e) {
+  var t = e.target;
+  if (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    if (AC.aktif) logPelanggaran('context_menu');
+  }
+}
+function preventShortcuts(e) {
+  if (!AC.aktif) return;
+  var blocked = false;
+  if (e.key === 'PrintScreen') blocked = true;
+  if (e.ctrlKey && e.key === 'c' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') blocked = true;
+  if (e.ctrlKey && e.key === 'u') blocked = true;
+  if (e.key === 'F12') blocked = true;
+  if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i')) blocked = true;
+  if (blocked) {
+    e.preventDefault();
+    logPelanggaran('keyboard_shortcut');
+  }
+}
+
+function logPelanggaran(jenis) {
+  AC.pelanggaran++;
+  $('s-ac-txt').textContent = 'Mode Ujian Terpantau Aktif (' + AC.pelanggaran + ' log tercatat)';
+  api({ action: 'log_pelanggaran', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jenis: jenis, soal_ke: S.idx + 1 }).catch(function () {});
+  Toast.warning('Tercatat: Aktivitas ' + jenis.replace(/_/g, ' ') + ' terdeteksi. Log disimpan untuk informasi guru.');
+}
+
+$('b-fs').onclick = function () {
+  if (document.fullscreenElement) {
+    try { document.exitFullscreen(); Toast.info('Mode layar penuh dinonaktifkan.'); } catch (e) {}
+  } else {
+    try { document.documentElement.requestFullscreen(); Toast.success('Mode layar penuh diaktifkan.'); } catch (e) { Toast.error('Browser tidak mendukung layar penuh.'); }
+  }
+};
+
+// ========== Soal dengan Restore ==========
 function setTeks(el, teks) { el.textContent = teks || ''; math(el); }
 
 function tampilSoal() {
   show('v-soal');
+  if (!AC.aktif) aktifkanAntiCheat();
+  
   var q = S.soal[S.idx], n = S.soal.length;
+  
+  // Restore jawaban tunda
+  if (S.jawabanAwal && Object.keys(S.jawabanAwal).length > 0) {
+    Object.keys(S.jawabanAwal).forEach(function (id) {
+      if (S.jawabanAwal[id] !== '' && !S.jawab[id]) S.jawab[id] = S.jawabanAwal[id];
+    });
+    S.jawabanAwal = {};
+  }
+  
   $('s-judul').textContent = 'Bagian ' + S.bag;
   $('s-no').textContent = 'Soal ' + (S.idx + 1) + ' / ' + n;
   $('s-bar').style.width = ((S.idx + 1) / n * 100) + '%';
@@ -271,18 +497,40 @@ function lanjutSoal() {
     if (q.tipe === 'URAIAN') return !a || !Object.keys(a).some(function (k) { return String(a[k]).trim() !== ''; });
     return !a;
   }).length;
-  var msg = (kosong ? kosong + ' soal belum dijawab. ' : '') + 'Kirim jawaban Bagian ' + S.bag + '? Setelah dikirim tidak bisa diubah.';
-  if (!confirm(msg)) return;
-  $('b-lanjut').disabled = true;
-  api({ action: 'kirim', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jawaban: S.jawab }).then(function (d) {
-    S.review = d.review; S.ridx = 0; S.bahasMode = false;
-    mulaiHb('Membaca Pembahasan');
-    tampilBahas(d.skor);
-  }).catch(function (e) { $('s-err').textContent = e.message; })
-    .then(function () { $('b-lanjut').disabled = false; });
+  var msg = (kosong ? kosong + ' soal belum dijawab.\n\n' : '') + 'Kirim jawaban Bagian ' + S.bag + '?\n\nSetelah dikirim tidak bisa diubah.';
+  showConfirm('Konfirmasi Kirim', msg, { okText: 'Ya, Kirim', cancelText: 'Batal', okDanger: true }).then(function (ok) {
+    if (!ok) return;
+    $('b-lanjut').disabled = true;
+    api({ action: 'kirim', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jawaban: S.jawab }).then(function (d) {
+      nonaktifkanAntiCheat();
+      S.review = d.review; S.ridx = 0; S.bahasMode = false;
+      mulaiHb('Membaca Pembahasan');
+      Toast.success('Jawaban berhasil dikirim. Skor: ' + d.skor);
+      tampilBahas(d.skor);
+    }).catch(function (e) { $('s-err').textContent = e.message; Toast.error(e.message); })
+      .then(function () { $('b-lanjut').disabled = false; });
+  });
 }
 
-// ---------- Pembahasan ----------
+// ========== Tombol Tunda ==========
+$('b-tunda').onclick = function () {
+  showConfirm('Tunda Pengerjaan?', 'Progres jawaban akan disimpan sementara.\n\nAnda dapat melanjutkan bagian ini kembali sebelum batas waktu ujian berakhir.', { okText: 'Ya, Tunda', cancelText: 'Batal' }).then(function (ok) {
+    if (!ok) return;
+    $('b-tunda').disabled = true;
+    api({ action: 'tunda', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jawaban: S.jawab, idx: S.idx }).then(function () {
+      nonaktifkanAntiCheat();
+      stopHb();
+      S.token = '';
+      Toast.info('Progres disimpan. Klik "Lanjutkan" untuk melanjutkan nanti.');
+      muatDash();
+    }).catch(function (e) {
+      Toast.error(e.message);
+      $('b-tunda').disabled = false;
+    });
+  });
+};
+
+// ========== Pembahasan ==========
 function tampilBahas(skor) {
   if (skor !== undefined) S.skor = skor;
   show('v-bahas');
@@ -339,11 +587,11 @@ function kirimHbAkhir() {
   S.hbStatus = 'Selesai';
   $('p-lanjut').disabled = true;
   api({ action: 'selesaiPembahasan', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, soal_ke: S.review.length })
-    .then(function () { stopHb(); S.token = ''; muatDash(); })
-    .catch(function (e) { alert(e.message); $('p-lanjut').disabled = false; });
+    .then(function () { stopHb(); S.token = ''; Toast.success('Bagian selesai!'); muatDash(); })
+    .catch(function (e) { Toast.error(e.message); $('p-lanjut').disabled = false; });
 }
 
-// ---------- Mode verifikasi guru (tanpa PIN di URL; tidak menulis Hasil/Monitoring) ----------
+// ========== Mode Guru ==========
 var G = { token: '', kode: '', bag: 1, data: null, ni: 0, si: {}, klik: [] };
 
 function guruToken() {
@@ -366,6 +614,7 @@ function loginGuru() {
     $('g-pin').value = '';
     try { sessionStorage.setItem('guru_token', d.token); } catch (e) {}
     $('m-guru').classList.remove('on');
+    Toast.success('Mode Guru aktif');
     masukGuru(d.token);
   }).catch(function (e) { $('g-pin-err').textContent = e.message; })
     .then(function () { $('g-pin-ok').disabled = false; });
@@ -488,14 +737,17 @@ function pulihGuru() {
   if (t) masukGuru(t); else bukaModalGuru();
 }
 
-// ---------- Pasang event ----------
+// ========== Event Handlers ==========
 $('b-kembali-kelas').onclick = function () { show('v-kelas'); };
 $('b-prev').onclick = function () { if (S.hal > 0) { S.hal--; renderNama(); } };
 $('b-next').onclick = function () { S.hal++; renderNama(); };
-$('b-ganti').onclick = function () { stopHb(); S.token = ''; show('v-nama'); };
+$('b-ganti').onclick = function () { stopHb(); S.token = ''; nonaktifkanAntiCheat(); show('v-nama'); };
 $('pin-batal').onclick = function () { $('m-pin').classList.remove('on'); };
 $('pin-ok').onclick = kirimPin;
 $('pin').onkeydown = function (e) { if (e.key === 'Enter') kirimPin(); };
+$('login-batal').onclick = function () { $('m-login-siswa').classList.remove('on'); show('v-nama'); };
+$('login-ok').onclick = kirimPinMasuk;
+$('login-pin').onkeydown = function (e) { if (e.key === 'Enter') kirimPinMasuk(); };
 $('b-sblm').onclick = function () { if (S.idx > 0) { S.idx--; tampilSoal(); } };
 $('b-lanjut').onclick = lanjutSoal;
 $('c1').onchange = $('c2').onchange = cekBahas;

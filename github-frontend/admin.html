@@ -38,6 +38,19 @@ td.n,th.n{text-align:right}
 .pill.read{background:#fff4d6;color:var(--warn)}
 .pill.off{background:#f1f3f7;color:var(--mut)}
 .pill.bad{background:#fdecea;color:var(--bad)}
+#toast-container{position:fixed;top:16px;right:16px;left:16px;max-width:380px;margin-left:auto;z-index:9999;pointer-events:none;display:flex;flex-direction:column;gap:8px}
+.toast{pointer-events:auto;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;opacity:0;transform:translateY(-8px);transition:opacity .22s ease,transform .22s ease}
+.toast.on{opacity:1;transform:translateY(0)}
+.toast.success{background:#059669}
+.toast.info{background:#2563eb}
+.toast.warning{background:#d97706}
+.toast.error{background:#dc2626}
+.cmodal{position:fixed;inset:0;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10000;opacity:0;transition:opacity .18s ease}
+.cmodal.on{opacity:1}
+.cmodal .ccard{background:#fff;border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 16px 36px rgba(0,0,0,.22);transform:scale(.95);transition:transform .18s ease}
+.cmodal.on .ccard{transform:scale(1)}
+.cmodal h3{margin:0 0 8px;font-size:1.08rem}
+.cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
 .hide{display:none!important}
 </style>
 </head>
@@ -92,6 +105,7 @@ td.n,th.n{text-align:right}
     </div>
   </section>
 </main>
+<div id="toast-container"></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="admin.js"></script>
 </body>

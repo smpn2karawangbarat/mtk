@@ -5,6 +5,79 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTXeK
 var A = { token: '', kelas: [], mon: [], rekap: [], kode: '', timer: null, tab: 'mon' };
 var $ = function (id) { return document.getElementById(id); };
 
+// ========== Toast & Modal ==========
+var Toast = (function () {
+  var container = null;
+  function init() {
+    if (container) return;
+    container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      document.body.appendChild(container);
+    }
+  }
+  function show(msg, type, dur) {
+    init();
+    var toast = document.createElement('div');
+    toast.className = 'toast ' + (type || 'info');
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(function () { toast.classList.add('on'); }, 10);
+    setTimeout(function () {
+      toast.classList.remove('on');
+      setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
+    }, dur || 3500);
+  }
+  return {
+    success: function (m, d) { show(m, 'success', d); },
+    info: function (m, d) { show(m, 'info', d); },
+    warning: function (m, d) { show(m, 'warning', d); },
+    error: function (m, d) { show(m, 'error', d); }
+  };
+})();
+
+function showConfirm(title, message, opts) {
+  return new Promise(function (resolve) {
+    opts = opts || {};
+    var overlay = document.createElement('div');
+    overlay.className = 'cmodal';
+    var card = document.createElement('div');
+    card.className = 'ccard';
+    var h3 = document.createElement('h3');
+    h3.textContent = title;
+    var p = document.createElement('p');
+    p.textContent = message;
+    var row = document.createElement('div');
+    row.className = 'row';
+    row.style.marginTop = '16px';
+    var btnC = document.createElement('button');
+    btnC.textContent = opts.cancelText || 'Batal';
+    btnC.onclick = function () { close(false); };
+    var sp = document.createElement('span');
+    sp.className = 'sp';
+    var btnOk = document.createElement('button');
+    btnOk.className = opts.okDanger ? 'pri' : 'pri';
+    if (opts.okDanger) btnOk.style.cssText = 'background:#dc2626;border-color:#dc2626';
+    btnOk.textContent = opts.okText || 'OK';
+    btnOk.onclick = function () { close(true); };
+    row.appendChild(btnC);
+    row.appendChild(sp);
+    row.appendChild(btnOk);
+    card.appendChild(h3);
+    card.appendChild(p);
+    card.appendChild(row);
+    overlay.appendChild(card);
+    overlay.onclick = function (e) { if (e.target === overlay) close(false); };
+    document.body.appendChild(overlay);
+    setTimeout(function () { overlay.classList.add('on'); btnOk.focus(); }, 10);
+    function close(result) {
+      overlay.classList.remove('on');
+      setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); resolve(result); }, 180);
+    }
+  });
+}
+
 function api(req) {
   return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
     .then(function (r) { return r.json(); })
@@ -244,16 +317,18 @@ function exportCsv() {
   var esc = function (v) { v = String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var teks = [d.head].concat(d.rows).map(function (r) { return r.map(esc).join(','); }).join('\r\n');
   unduh(new Blob(['\uFEFF' + teks], { type: 'text/csv;charset=utf-8' }), namaFile('csv'));
+  Toast.success('File CSV berhasil diunduh!');
 }
 
 function exportXls() {
-  if (!window.XLSX) { alert('Pustaka Excel belum termuat. Periksa koneksi internet, atau gunakan Export CSV.'); return; }
+  if (!window.XLSX) { Toast.warning('Pustaka Excel belum termuat. Periksa koneksi internet, atau gunakan Export CSV.'); return; }
   var d = dataExport();
   var ws = XLSX.utils.aoa_to_sheet([d.head].concat(d.rows));
   ws['!cols'] = [4, 12, 30, 7, 7, 10, 10, 10, 10, 11, 18, 16].map(function (w) { return { wch: w }; });
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
   XLSX.writeFile(wb, namaFile('xlsx'));
+  Toast.success('File Excel berhasil diunduh!');
 }
 
 // ---------- Pasang event ----------
