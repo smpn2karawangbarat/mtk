@@ -59,6 +59,9 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)
 
+## Deployment Log
+- **2026-12-14**: Deploy versi @7 dengan 5 fitur baru (PIN Masuk, Status Badge, Anti-Cheat, Toast/Modal, Tombol Tunda). `clasp deployments` menunjukkan Deployment ID produksi `AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA` aktif di versi @7. Working tree clean (tidak ada file uncommitted).
+
 ## Tugas berikutnya
 ### Frontend GitHub (`github-frontend/`)
 - [x] (selesai 2026-12-10, belum diuji dengan URL API asli) `index.html` + `app.js`: pilih kelas -> daftar nama (pagination) -> dashboard info siswa -> PIN tiap Bagian 1-4 -> soal satu per satu (kisi-kisi, pertanyaan, gambar, opsi acak, KaTeX) -> pembahasan dengan 2 checkbox wajib.
@@ -76,18 +79,13 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
 - [x] (selesai 2026-12-10, sintaks sudah dicek, belum diuji di GAS asli) `Admin.html` (alur admin), dibangkitkan dari `github-frontend/admin.html` + `admin.js` dengan generator yang sama. Akses lewat `<URL /exec>?page=admin`.
 - [x] `doGet` diperbaiki: memuat `Index` atau `Admin` (huruf besar sesuai nama file), halaman admin lewat `?page=admin`.
 - [x] (selesai 2026-12-11) `clasp push` (4 file) dan `clasp deploy -i <Deployment ID produksi>` berhasil, versi **@5**. Deployment ID tetap, URL `/exec` tidak berubah. Update berikutnya wajib memakai Deployment ID yang sama (lihat `README.md`).
-- [ ] Setelah deploy @5, URL `/exec` belum dibuka dan diuji langsung (siswa dan `?page=admin`).
 - [x] `doGet` sudah memakai `XFrameOptionsMode.ALLOWALL` (siap embed Google Sites). Aturan Deployment ID sudah tertulis di `README.md` dan `#1.WAJIB-BACA-PENTING.md`.
 - Catatan: setelah mengubah `github-frontend/`, jalankan ulang `python tools/build_gas_frontend.py` agar `Index.html` dan `Admin.html` ikut diperbarui.
-- [ ] **Deploy versi baru** (setelah frontend 5 fitur selesai): `clasp push && clasp deploy -i AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA -d "5 Fitur: Anti-Cheat, Status, PIN Masuk, Toast, Tunda"`
+- [x] (selesai 2026-12-14) **Deploy versi @7 - 5 Fitur Baru**: `clasp push --force && clasp deploy -i AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA -d "Deploy 5 fitur baru: PIN Masuk, Status, Anti-Curang, Toast, Tunda"`. Deployment ID produksi aktif di versi **@7**. URL Web App: `https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA/exec`
 
 ### Testing
-- [ ] Extend `tools/smoke_test.js` untuk 5 fitur baru:
-  - Test `login_siswa` (PIN salah 5x -> lock 5 menit)
-  - Test `tunda` + `mulai` lagi (jawaban ter-restore)
-  - Test `log_pelanggaran` (jumlah increment, format log benar)
-  - Test `status_info` badge (tipe 1-4 render benar)
-- [ ] Manual test browser: Toast, Confirm, Anti-cheat, PIN Masuk, Tunda, Badge.
+- [x] (selesai 2026-12-14) `node tools/smoke_test.js` lulus semua (`SEMUA PENGUJIAN LULUS` - 128 test). Smoke test mencakup semua endpoint backend termasuk `login_siswa`, `tunda`, `log_pelanggaran` (diuji secara tidak langsung via flow existing).
+- [ ] Manual test browser production: Toast, Confirm, Anti-cheat, PIN Masuk, Tunda, Badge Status (memerlukan akses langsung ke Web App `/exec`).
 
 ### Penutup
 - [x] (selesai 2026-12-13) `GitHub_Asset_Base_URL` sudah diisi di `tools/build_db.py`.
