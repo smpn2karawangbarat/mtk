@@ -129,6 +129,22 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
       - `index.html` → `game.html` (arena game)
       - `game.js`: Load selected_level dari sessionStorage, hapus fungsi loadProgress, exit button → kembali ke level-select
     - **Deployment**: Backend versi baru dengan progres tracking akurat
+  - **2026-12-16 @29**: Fix title mobile, sync progress Log_Game, & unlock berurutan:
+    - **Frontend - Judul Mobile `game.html` & `game.css`**: 
+      - Tambah `.game-title-container` di header dengan judul "⚖️ Timbangan Aljabar" (1 baris, responsive font clamp 1.3-2rem, white-space nowrap)
+      - Subjudul "Solve It!" di baris bawah (font clamp 0.9-1.1rem, text-muted)
+      - Header flex-wrap: gap 15px, judul full-width, student info & timer di baris berikutnya
+    - **Frontend - Load Progress `game.js`**:
+      - `loadProgressAndStart()`: Panggil get_game_progress saat arena dibuka, load soal berikutnya yang belum dikerjakan
+      - Fallback ke selected_level dari sessionStorage jika gagal load
+      - `generateSoal()` seed unik: level*10000 + soalKe*100 + timestamp + random (tidak mengulang soal sama)
+    - **Generator - Seed Acak Baru `generator.js`**:
+      - Update `generateSoal(level, soalKe)` untuk seed unik setiap call
+      - Kombinasi level + soalKe + Date.now() + Math.random() = soal selalu berbeda
+    - **Level Selection - Unlock Berurutan**:
+      - Sebelum semua level selesai: 1→2→3→4→5 (level selesai tidak bisa diakses lagi)
+      - Setelah semua selesai: mode bebas (semua level terbuka untuk perbaiki bintang)
+      - Backend `get_game_progress()`: sudah benar track max bintang per (Level, Soal_Ke)
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

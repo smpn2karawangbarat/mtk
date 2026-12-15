@@ -3,7 +3,10 @@
    ======================================== */
 
 // Generate soal berdasarkan level
-function generateSoal(level, seed = Math.random()) {
+function generateSoal(level, soalKe = 1) {
+  // Seed unik: kombinasi level + soalKe + timestamp + random
+  // Ini memastikan soal selalu berbeda setiap kali dipanggil
+  const seed = level * 10000 + soalKe * 100 + Date.now() % 1000 + Math.random();
   const random = seededRandom(seed);
   
   switch(level) {

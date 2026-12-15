@@ -43,11 +43,34 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
   background: var(--card);
   padding: 15px 25px;
   border-radius: 12px;
   box-shadow: 0 4px 6px var(--shadow);
   margin-bottom: 20px;
+}
+
+.game-title-container {
+  text-align: center;
+  flex-basis: 100%;
+}
+
+.game-title {
+  font-size: clamp(1.3rem, 4vw, 2rem);
+  color: var(--primary-dark);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-subtitle {
+  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+  color: var(--text-muted);
+  font-weight: 600;
+  margin: 0;
 }
 
 .student-info {

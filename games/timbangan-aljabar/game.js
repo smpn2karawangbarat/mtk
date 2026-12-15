@@ -44,11 +44,6 @@ function init() {
     return;
   }
   
-  // Load selected level from session
-  const selectedLevel = parseInt(sessionStorage.getItem('selected_level') || '1');
-  gameState.level = selectedLevel;
-  gameState.soalKe = 1;
-  
   // Setup UI
   document.getElementById('student-name').textContent = `👤 ${gameState.siswa.nama} (${gameState.siswa.kelas})`;
   
@@ -58,11 +53,59 @@ function init() {
   // Setup anti-cheat
   setupAntiCheat();
   
+  // Load progress dari server, lalu start soal
+  loadProgressAndStart();
+}
+
+// Load progress from server and start soal
+async function loadProgressAndStart() {
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'get_game_progress',
+        token: gameState.token,
+        game_id: gameState.gameId
+      })
+    });
+    
+    const data = await response.json();
+    
+    if (data.ok && data.progress) {
+      const progress = data.progress;
+      
+      // Load selected level from session (dari level-select)
+      const selectedLevel = parseInt(sessionStorage.getItem('selected_level') || '1');
+      
+      // Cek apakah level yang dipilih valid
+      if (selectedLevel >= 1 && selectedLevel <= 5) {
+        gameState.level = selectedLevel;
+        
+        // Cari soal berikutnya yang belum dikerjakan di level ini
+        const levelIdx = selectedLevel - 1;
+        const soalMap = progress.soal_per_level[levelIdx] || {};
+        
+        let nextSoal = 1;
+        for (let s = 1; s <= 10; s++) {
+          if (soalMap[s] === undefined) {
+            nextSoal = s;
+            break;
+          }
+        }
+        
+        gameState.soalKe = nextSoal;
+      }
+    }
+  } catch (err) {
+    console.error('Error loading progress:', err);
+    // Fallback: gunakan selected_level dari session
+    gameState.level = parseInt(sessionStorage.getItem('selected_level') || '1');
+    gameState.soalKe = 1;
+  }
+  
   // Start first soal
   startSoal();
 }
-
-// Load progress from server
 // Setup event listeners
 function setupEventListeners() {
   // Operation buttons
@@ -149,9 +192,8 @@ function updateValueDisplay() {
 
 // Start soal
 function startSoal() {
-  // Generate soal
-  const seed = gameState.level * 1000 + gameState.soalKe;
-  gameState.currentSoal = generateSoal(gameState.level, seed);
+  // Generate soal dengan seed unik (level + soalKe akan dikombinasi dengan timestamp di generator)
+  gameState.currentSoal = generateSoal(gameState.level, gameState.soalKe);
   gameState.currentState = {
     kiri: JSON.parse(JSON.stringify(gameState.currentSoal.kiri)),
     kanan: JSON.parse(JSON.stringify(gameState.currentSoal.kanan)),
