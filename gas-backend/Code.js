@@ -712,7 +712,7 @@ function logPelanggaran_(r) {
   var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
   sesi_(nipd, kode, r.token, bag);
   var s = siswa_(nipd), jenis = String(r.jenis || 'unknown').slice(0, 60), waktu = ts_();
-  var jumlah = 0, terkunci = false;
+  var jumlah = 0, terkunci = false, unlockCount = 0;
   kunci_(function () {
     var h = hasilSiswa_(nipd, kode)[bag];
     if (!h || h.data[11] !== 'Berjalan') return;
@@ -723,10 +723,21 @@ function logPelanggaran_(r) {
     arr.push({ jenis: jenis, waktu: waktu });
     detail.log_pelanggaran = arr;
     jumlah = arr.length;
+    unlockCount = Number(detail.unlock_count) || 0;
     
-    // Auto-lock jika pelanggaran >= 10
-    if (jumlah >= 10 && v[11] !== 'Terkunci') {
+    // Progressive lock system:
+    // Lock 1: 6 pelanggaran
+    // Lock 2: 10 pelanggaran total (6 + 4)
+    // Lock 3: 12 pelanggaran total (6 + 4 + 2)
+    // Lock 4+: setiap +2 pelanggaran (14, 16, 18, ...)
+    var threshold = 6;
+    if (unlockCount >= 1) threshold += 4;
+    if (unlockCount >= 2) threshold += 2;
+    if (unlockCount >= 3) threshold += (unlockCount - 2) * 2;
+    
+    if (jumlah >= threshold && v[11] !== 'Terkunci') {
       v[11] = 'Terkunci';
+      detail.lock_at = jumlah;
       terkunci = true;
     }
     
@@ -737,7 +748,7 @@ function logPelanggaran_(r) {
     hasilTulis_(h.row, v);
     mon_(s, kode, bag, Number(r.soal_ke) || 1, terkunci ? 'Terkunci (Pelanggaran)' : 'Sedang Mengerjakan', logText);
   });
-  return { ok: true, jumlah: jumlah, terkunci: terkunci };
+  return { ok: true, jumlah: jumlah, terkunci: terkunci, unlock_count: unlockCount };
 }
 
 // ---------- Unlock Siswa (Admin) ----------
@@ -749,11 +760,28 @@ function unlockSiswa_(token, nipd, kode, bagian) {
     if (!h) throw new Error('Data pengerjaan tidak ditemukan.');
     if (h.data[11] !== 'Terkunci') throw new Error('Siswa tidak dalam status terkunci.');
     var v = h.data.slice();
+    var detail = {};
+    try { detail = JSON.parse(v[9] || '{}'); } catch (e) {}
+    
+    // Increment unlock_count
+    var unlockCount = (Number(detail.unlock_count) || 0) + 1;
+    detail.unlock_count = unlockCount;
+    detail.unlock_history = detail.unlock_history || [];
+    detail.unlock_history.push({ waktu: ts_(), by: 'Admin', at_pelanggaran: (detail.log_pelanggaran || []).length });
+    
+    v[9] = JSON.stringify(detail);
     v[11] = 'Berjalan';
     hasilTulis_(h.row, v);
     var s = siswa_(n);
     mon_(s, k, bag, 0, 'Di-unlock oleh Admin');
-    return { nipd: n, nama: s.NAMA, bagian: bag };
+    
+    var totalPelanggaran = (detail.log_pelanggaran || []).length;
+    var nextThreshold = 6;
+    if (unlockCount >= 1) nextThreshold += 4;
+    if (unlockCount >= 2) nextThreshold += 2;
+    if (unlockCount >= 3) nextThreshold += (unlockCount - 2) * 2;
+    
+    return { nipd: n, nama: s.NAMA, bagian: bag, unlock_count: unlockCount, total_pelanggaran: totalPelanggaran, next_lock: nextThreshold };
   });
   return { ok: true, siswa: hasil };
 }

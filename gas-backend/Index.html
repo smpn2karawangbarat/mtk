@@ -588,16 +588,28 @@ function logPelanggaran(jenis) {
         stopHb();
         Toast.error('Ujian terkunci karena terlalu banyak pelanggaran. Hubungi guru untuk membuka kunci.');
         setTimeout(function () { muatDash(); }, 2000);
+        return;
+      }
+      
+      // Progressive warning based on unlock_count
+      var unlockCount = d.unlock_count || 0;
+      var threshold = 6;
+      if (unlockCount >= 1) threshold += 4;
+      if (unlockCount >= 2) threshold += 2;
+      if (unlockCount >= 3) threshold += (unlockCount - 2) * 2;
+      
+      var remaining = threshold - d.jumlah;
+      if (remaining <= 0) {
+        Toast.error('Peringatan: Ujian akan terkunci karena terlalu banyak pelanggaran!');
+      } else if (remaining <= 2) {
+        Toast.error('Peringatan KERAS: ' + remaining + ' pelanggaran lagi ujian akan TERKUNCI!');
+      } else if (remaining <= 4) {
+        Toast.warning('Peringatan: ' + remaining + ' pelanggaran lagi ujian akan terkunci!');
+      } else {
+        Toast.warning('Tercatat: Aktivitas ' + jenis.replace(/_/g, ' ') + ' terdeteksi. Log disimpan untuk informasi guru.');
       }
     })
     .catch(function () {});
-  if (AC.pelanggaran >= 10) {
-    Toast.error('Peringatan: Ujian akan terkunci karena terlalu banyak pelanggaran!');
-  } else if (AC.pelanggaran >= 8) {
-    Toast.warning('Peringatan: ' + (10 - AC.pelanggaran) + ' pelanggaran lagi ujian akan terkunci!');
-  } else {
-    Toast.warning('Tercatat: Aktivitas ' + jenis.replace(/_/g, ' ') + ' terdeteksi. Log disimpan untuk informasi guru.');
-  }
 }
 
 $('b-fs').onclick = function () {

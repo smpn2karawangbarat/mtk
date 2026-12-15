@@ -457,7 +457,24 @@ function unlockSiswa(nipd, bagian, nama) {
   Toast.info('Sedang unlock siswa...');
   api({ action: 'unlock_siswa', token: A.token, nipd: nipd, kode: A.kode, bagian: bagian })
     .then(function (d) {
-      Toast.success('Berhasil unlock ' + d.siswa.nama + ' Bagian ' + d.siswa.bagian);
+      var info = d.siswa;
+      var msg = 'Berhasil unlock ' + info.nama + ' Bagian ' + info.bagian + '\n\n';
+      msg += 'Total Pelanggaran: ' + info.total_pelanggaran + '\n';
+      msg += 'Unlock ke-: ' + info.unlock_count + '\n';
+      msg += 'Lock berikutnya: ' + info.next_lock + ' pelanggaran';
+      
+      Toast.success('Unlock berhasil! Total pelanggaran: ' + info.total_pelanggaran + ', Unlock ke-' + info.unlock_count);
+      
+      // Show detailed info in console
+      console.log('Unlock Info:', {
+        nama: info.nama,
+        nipd: info.nipd,
+        bagian: info.bagian,
+        total_pelanggaran: info.total_pelanggaran,
+        unlock_count: info.unlock_count,
+        next_lock_at: info.next_lock
+      });
+      
       muatMon();
     })
     .catch(function (e) {
