@@ -885,15 +885,25 @@ function adminRekap_(token, kode) {
         var m = map[v[i][3]] = map[v[i][3]] || {};
         var skorVal = String(v[i][8]).trim();
         var skor = skorVal === '' ? null : Number(skorVal);
-        m[Number(v[i][7])] = { skor: skor, selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
+        var status = String(v[i][11]).trim();
+        m[Number(v[i][7])] = { 
+          skor: skor, 
+          selesai: status === 'Selesai', 
+          menunggu: status === 'Menunggu Pembahasan',
+          ada_data: skor !== null && !isNaN(skor), // Flag jika ada skor
+          waktu: v[i][10],
+          status: status
+        };
       }
       table_('Siswa').rows.forEach(function (s) {
         var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
         for (var j = 1; j <= nb; j++) {
           var x = m[j];
           if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
-          if (x && (x.selesai || x.menunggu)) { 
-            var skorBagian = x.skor === null || isNaN(x.skor) ? 0 : x.skor;
+          
+          // Ambil skor jika ada data (tidak peduli status)
+          if (x && x.ada_data) { 
+            var skorBagian = x.skor;
             b.push(skorBagian); 
             sum += skorBagian; 
             if (x.selesai) done++; 
@@ -928,15 +938,25 @@ function adminRekap_(token, kode) {
     var m = map[v[i][3]] = map[v[i][3]] || {};
     var skorVal = String(v[i][8]).trim();
     var skor = skorVal === '' ? null : Number(skorVal);
-    m[Number(v[i][7])] = { skor: skor, selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
+    var status = String(v[i][11]).trim();
+    m[Number(v[i][7])] = { 
+      skor: skor, 
+      selesai: status === 'Selesai', 
+      menunggu: status === 'Menunggu Pembahasan',
+      ada_data: skor !== null && !isNaN(skor), // Flag jika ada skor
+      waktu: v[i][10],
+      status: status
+    };
   }
   var rows = table_('Siswa').rows.map(function (s) {
     var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
     for (var j = 1; j <= nb; j++) {
       var x = m[j];
       if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
-      if (x && (x.selesai || x.menunggu)) { 
-        var skorBagian = x.skor === null || isNaN(x.skor) ? 0 : x.skor;
+      
+      // Ambil skor jika ada data (tidak peduli status)
+      if (x && x.ada_data) { 
+        var skorBagian = x.skor;
         b.push(skorBagian); 
         sum += skorBagian; 
         if (x.selesai) done++; 
