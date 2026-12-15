@@ -69,6 +69,7 @@ function route_(r) {
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
   if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu, r.pembahasan_aktif);
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
+  if (a === 'export_all_sheets') return exportAllSheets_(r.pin);
   throw new Error('Aksi tidak dikenal: ' + a);
 }
 
@@ -945,6 +946,51 @@ function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock, p
   
   clearCache();
   return { ok: true, lock: lockValue, auto_unlock: autoUnlockValue, waktu: waktuAutoUnlock, pembahasan_aktif: pembahasanAktif };
+}
+
+// ---------- Export All Sheets (Admin - Sinkronisasi Lokal) ----------
+function exportAllSheets_(pin) {
+  // Validasi PIN Admin
+  var info = info_();
+  var adminPin = String(info.PIN_Admin || '').trim();
+  if (!adminPin || String(pin).trim() !== adminPin) {
+    throw new Error('PIN Admin salah. Akses ditolak.');
+  }
+  
+  var spreadsheet = ss_();
+  var sheetNames = ['Info', 'Siswa', 'Penilaian', 'BankSoal', 'Hasil', 'Monitoring', 'Status'];
+  var result = { ok: true, sheets: {}, exported_at: ts_() };
+  
+  sheetNames.forEach(function(name) {
+    try {
+      var sheet = spreadsheet.getSheetByName(name);
+      if (!sheet) {
+        result.sheets[name] = { error: 'Sheet tidak ditemukan' };
+        return;
+      }
+      
+      var range = sheet.getDataRange();
+      var values = range.getValues();
+      
+      // Convert semua value ke string untuk konsistensi dengan db_dump.json
+      var stringValues = values.map(function(row) {
+        return row.map(function(cell) {
+          if (cell === null || cell === undefined) return '';
+          if (cell instanceof Date) {
+            // Format tanggal ke string ISO
+            return Utilities.formatDate(cell, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+          }
+          return String(cell);
+        });
+      });
+      
+      result.sheets[name] = stringValues;
+    } catch (e) {
+      result.sheets[name] = { error: String(e.message) };
+    }
+  });
+  
+  return result;
 }
 
 // ---------- Sertifikat Hasil ----------
