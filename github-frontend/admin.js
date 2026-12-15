@@ -273,10 +273,21 @@ function renderMon() {
   if (A.sortMon.col) rows = sortBy(rows, A.sortMon.col, A.sortMon.asc);
   
   var cnt = { 'Sedang Mengerjakan': 0, 'Membaca Pembahasan': 0, 'Selesai': 0, 'Tidak aktif': 0 };
-  rows.forEach(function (r) { cnt[statusMon(r)] = (cnt[statusMon(r)] || 0) + 1; });
+  var terkunciList = [];
+  rows.forEach(function (r) { 
+    var st = statusMon(r);
+    cnt[st] = (cnt[st] || 0) + 1;
+    if (r.status.indexOf('Terkunci') >= 0) terkunciList.push(r);
+  });
   var box = $('m-stats'); box.innerHTML = '';
   box.appendChild(stat('Tampil', rows.length));
   ST_MON.forEach(function (s) { box.appendChild(stat(s, cnt[s] || 0)); });
+  if (terkunciList.length > 0) {
+    var statTerkunci = stat('🔒 Terkunci', terkunciList.length);
+    statTerkunci.style.color = '#dc2626';
+    statTerkunci.style.fontWeight = '700';
+    box.appendChild(statTerkunci);
+  }
   
   // Rebuild table with sortable headers
   var wrap = $('m-body').parentNode.parentNode;
@@ -363,6 +374,49 @@ function unlockSiswa(nipd, bagian, nama) {
     .catch(function (e) {
       Toast.error('Gagal unlock: ' + e.message);
     });
+}
+
+function unlockSemuaTerkunci() {
+  var terkunci = A.mon.filter(function (r) { return r.status.indexOf('Terkunci') >= 0; });
+  
+  if (terkunci.length === 0) {
+    Toast.info('Tidak ada siswa yang terkunci saat ini.');
+    return;
+  }
+  
+  var msg = 'Unlock ' + terkunci.length + ' siswa yang terkunci?\n\n';
+  msg += 'Daftar siswa:\n';
+  terkunci.slice(0, 10).forEach(function (r) {
+    msg += '- ' + r.nama + ' (Bagian ' + r.bagian + ')\n';
+  });
+  if (terkunci.length > 10) msg += '... dan ' + (terkunci.length - 10) + ' siswa lainnya';
+  
+  if (!confirm(msg)) return;
+  
+  Toast.info('Sedang unlock ' + terkunci.length + ' siswa...');
+  
+  var sukses = 0, gagal = 0, total = terkunci.length;
+  
+  function unlockNext(idx) {
+    if (idx >= total) {
+      Toast.success('Unlock selesai! Berhasil: ' + sukses + ', Gagal: ' + gagal);
+      muatMon();
+      return;
+    }
+    
+    var r = terkunci[idx];
+    api({ action: 'unlock_siswa', token: A.token, nipd: r.nipd, kode: A.kode, bagian: r.bagian })
+      .then(function () {
+        sukses++;
+        unlockNext(idx + 1);
+      })
+      .catch(function () {
+        gagal++;
+        unlockNext(idx + 1);
+      });
+  }
+  
+  unlockNext(0);
 }
 
 // ---------- Rekap Nilai ----------
@@ -497,6 +551,7 @@ $('t-rekap').onclick = function () { pilihTab('rekap'); };
 $('m-kls').onchange = $('m-ruang').onchange = $('m-st').onchange = renderMon;
 $('m-muat').onclick = muatMon;
 $('m-auto').onchange = aturTimer;
+$('m-unlock-semua').onclick = unlockSemuaTerkunci;
 $('r-kls').onchange = $('r-ruang').onchange = $('r-st').onchange = renderRekap;
 $('r-cari').oninput = renderRekap;
 $('r-muat').onclick = muatRekap;
