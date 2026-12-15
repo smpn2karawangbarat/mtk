@@ -64,6 +64,16 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
   - **2026-12-15 @20**: Fix UI sertifikat A4 fit-to-screen di HP (auto-scale `transform: scale(ratio)` berdasarkan lebar layar, seluruh sertifikat tampil utuh & proporsional tanpa terpotong, tetap bisa pinch-zoom, `@media print` reset transform ke ukuran A4 penuh 794px), perbaiki tampilan review saat `Pembahasan_Aktif=Tidak` (banner info hanya 1× di atas, setiap soal tampil badge "Jawaban Kamu: X" dengan highlight biru lembut pada jawaban siswa, tanpa kotak peringatan kuning berulang, tanpa kunci/pembahasan/warna benar-salah).
   - **2026-12-15 @21**: Tambah endpoint `export_all_sheets` (validasi PIN Admin) untuk sinkronisasi satu arah Google Sheets produksi → lokal. Skrip Python `tools/pull_prod_sheet.py` menarik data dari endpoint dan menyimpan ke `database-template/DB-PRODUKSI-LIVE.xlsx` (Excel untuk inspeksi manual) dan `tools/data/db_dump.json` (untuk smoke_test.js). Config di `tools/.env.local` (URL Web App + PIN Admin, sudah di-ignore Git). Update `AGENTS.md`: wajib pull data produksi sebelum ubah skema/fix bug agar tidak berasumsi.
 
+  - **2026-12-15 @22**: **Portal Game Matematika - IMPLEMENTASI SELESAI**: 
+    - **Backend GAS**: `gas-backend/Games.gs` (5 endpoint: `login_game`, `log_game_activity`, `get_game_progress`, `get_game_leaderboard`, `admin_game_monitoring`), routing di `Code.js`, sheet `Log_Game` (18 kolom termasuk `Log_Pelanggaran`).
+    - **Frontend Game Hub**: `games/index.html`, `hub.js`, `hub.css` (pilihan tema warna Pink/Biru/Hijau/Ungu, Web Audio API untuk efek suara, responsive grid 2-4 kolom).
+    - **Frontend Auth**: `games/auth.html`, `auth.js`, `auth.css` (autocomplete maksimal 5 nama, validasi PIN server-side, rate limiting 5× salah → lock 5 menit).
+    - **Frontend Arena Game**: `games/timbangan-aljabar/` (index.html, game.js, generator.js, timbangan.js, game.css) - 5 Level progresif (50 soal), sistem 4 bintang dengan target waktu optimal, visualisasi timbangan SVG interaktif, anti-curang ringan (anti-select/copy, deteksi tab switch, blokir DevTools) log-only tanpa fullscreen/kick, kontrol touch-friendly (tombol ikon +/-/×/÷, stepper ▲▼, × ÷ hanya angka 1-10), step merging (operasi berturut dihitung 1 langkah), refresh soal max 3×, hint pedagogis tanpa kata "pindah ruas", hint ke-3+ potong 1 jatah refresh, tombol Tunda untuk simpan progres, perbaikan bintang setelah semua level selesai, visualisasi progres per level (40⭐ = 4 bintang @ 10 bagian), leaderboard antar siswa.
+    - **Frontend Admin**: `games/admin.html`, `admin.js`, `admin.css` (validasi PIN Admin server-side, dashboard monitoring dengan statistik real-time, rekap progres siswa per kelas, log aktivitas terbaru 50, filter per game dan kelas).
+    - **Tools**: `tools/build_db.py` updated untuk sheet `Log_Game`.
+    - **Dokumentasi**: `games/RANCANGAN-GAME.md`, `games/README.md`.
+    - **Status**: Frontend 100% selesai, backend 100% selesai. Siap untuk testing & deployment.
+
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)
 

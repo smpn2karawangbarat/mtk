@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Game - SMPN 2 Karawang Barat</title>
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <div class="container">
+    <div class="auth-card">
+      <div class="game-header">
+        <div class="game-icon">⚖️</div>
+        <h2 id="game-title">Timbangan Aljabar: Solve It!</h2>
+        <p class="game-subtitle">Identifikasi dirimu sebelum mulai</p>
+      </div>
+
+      <form id="auth-form">
+        <!-- Kelas -->
+        <div class="form-group">
+          <label for="kelas">Kelas</label>
+          <select id="kelas" required>
+            <option value="">Pilih kelas...</option>
+            <option value="8.A">8.A</option>
+            <option value="8.B">8.B</option>
+            <option value="8.C">8.C</option>
+            <option value="8.D">8.D</option>
+            <option value="8.E">8.E</option>
+            <option value="8.F">8.F</option>
+          </select>
+        </div>
+
+        <!-- Nama (Autocomplete) -->
+        <div class="form-group">
+          <label for="nama">Nama Lengkap</label>
+          <input 
+            type="text" 
+            id="nama" 
+            placeholder="Ketik nama kamu..." 
+            autocomplete="off"
+            required
+          >
+          <div id="autocomplete-list" class="autocomplete-list"></div>
+          <small class="helper-text">Ketik minimal 3 huruf untuk saran nama</small>
+        </div>
+
+        <!-- NIPD (hidden, auto-filled from autocomplete) -->
+        <input type="hidden" id="nipd">
+
+        <!-- PIN -->
+        <div class="form-group">
+          <label for="pin">PIN (Tanggal Lahir)</label>
+          <input 
+            type="password" 
+            id="pin" 
+            placeholder="ddmmyyyy (8 digit)"
+            maxlength="8"
+            pattern="[0-9]{8}"
+            required
+          >
+          <small class="helper-text">Contoh: 15012010</small>
+        </div>
+
+        <!-- Warning -->
+        <div class="warning">
+          ⚠️ Salah PIN 5× → Terkunci 5 menit
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-msg" class="error-msg" style="display: none;"></div>
+
+        <!-- Loading -->
+        <div id="loading" class="loading" style="display: none;">
+          <div class="spinner"></div>
+          <p>Memvalidasi...</p>
+        </div>
+
+        <!-- Buttons -->
+        <div class="button-group">
+          <a href="index.html" class="btn btn-secondary">◀ Kembali</a>
+          <button type="submit" class="btn btn-primary">Masuk & Mulai Main →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+</body>
+</html>

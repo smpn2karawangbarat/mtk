@@ -1,0 +1,353 @@
+// ========================================
+// GAMES.GS - Portal Game Matematika
+// ========================================
+// File terpisah untuk logika game agar Code.js tetap bersih
+// Deploy ke ID yang sama: AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA
+
+// ---------- LOGIN GAME ----------
+function loginGame_(nipd, pin, gameId) {
+  var n = String(nipd), p = String(pin), g = String(gameId);
+  
+  // Rate limiting: 5 percobaan salah -> lock 5 menit
+  var cache = CacheService.getScriptCache();
+  var lockKey = 'game_lock:' + n;
+  var attemptKey = 'game_attempt:' + n;
+  
+  if (cache.get(lockKey)) {
+    throw new Error('Terlalu banyak percobaan PIN salah. Coba lagi dalam 5 menit.');
+  }
+  
+  // Validasi siswa & PIN (pakai fungsi existing)
+  var s = siswa_(n);
+  var pinBenar = String(s.LAHIR || '').replace(/[^0-9]/g, '');
+  
+  if (p !== pinBenar) {
+    var attempts = Number(cache.get(attemptKey) || 0) + 1;
+    cache.put(attemptKey, String(attempts), 300);
+    
+    if (attempts >= 5) {
+      cache.put(lockKey, '1', 300);
+      throw new Error('PIN salah 5 kali. Akun terkunci 5 menit.');
+    }
+    
+    throw new Error('PIN salah. Sisa percobaan: ' + (5 - attempts));
+  }
+  
+  // Clear attempts jika berhasil
+  cache.remove(attemptKey);
+  
+  // Generate session token
+  var token = Utilities.getUuid();
+  var gameSessionId = 'game-' + Utilities.getUuid();
+  
+  // Simpan session di cache (TTL: 2 jam)
+  cache.put('game_session:' + token, JSON.stringify({
+    nipd: n,
+    nama: s.NAMA,
+    kelas: s.KLS,
+    gameId: g,
+    gameSessionId: gameSessionId,
+    loginAt: ts_()
+  }), 7200);
+  
+  return {
+    ok: true,
+    token: token,
+    siswa: {
+      nipd: n,
+      nama: s.NAMA,
+      kelas: s.KLS
+    },
+    game_session_id: gameSessionId
+  };
+}
+
+// ---------- LOG GAME ACTIVITY ----------
+function logGameActivity_(token, payload) {
+  // Validasi token
+  var cache = CacheService.getScriptCache();
+  var sessionData = cache.get('game_session:' + token);
+  if (!sessionData) {
+    throw new Error('Sesi game berakhir. Silakan login ulang.');
+  }
+  
+  var session = JSON.parse(sessionData);
+  
+  // Pastikan sheet Log_Game ada
+  var sh = sheet_('Log_Game');
+  if (!sh) {
+    // Buat sheet baru jika belum ada
+    var ss = ss_();
+    sh = ss.insertSheet('Log_Game');
+    
+    // Buat header
+    sh.getRange(1, 1, 1, 18).setValues([[
+      'Timestamp', 'Game_Session_ID', 'NIPD', 'Nama_Lengkap', 'Kelas',
+      'Nama_Game', 'Level', 'Soal_Ke', 'Soal', 'Jawaban_Benar',
+      'Jawaban_Siswa', 'Jumlah_Langkah', 'Langkah_Optimal', 'Durasi_Detik',
+      'Hint_Dipakai', 'Status', 'Bintang', 'Log_Pelanggaran'
+    ]]);
+    
+    // Format header
+    sh.getRange(1, 1, 1, 18).setBackground('#366092')
+      .setFontColor('#FFFFFF').setFontWeight('bold');
+  }
+  
+  // Append row
+  var row = [
+    ts_(),
+    payload.game_session_id || session.gameSessionId,
+    session.nipd,
+    session.nama,
+    session.kelas,
+    payload.game_id || session.gameId,
+    payload.level || 0,
+    payload.soal_ke || 0,
+    payload.soal || '',
+    payload.jawaban_benar || 0,
+    payload.jawaban_siswa || 0,
+    payload.jumlah_langkah || 0,
+    payload.langkah_optimal || 0,
+    payload.durasi_detik || 0,
+    payload.hint_dipakai || 0,
+    payload.status || '',
+    payload.bintang || 0,
+    payload.log_pelanggaran || ''
+  ];
+  
+  sh.appendRow(row);
+  
+  return {
+    ok: true,
+    logged_at: ts_()
+  };
+}
+
+// ---------- GET GAME PROGRESS ----------
+function getGameProgress_(token, gameId) {
+  // Validasi token
+  var cache = CacheService.getScriptCache();
+  var sessionData = cache.get('game_session:' + token);
+  if (!sessionData) {
+    throw new Error('Sesi game berakhir. Silakan login ulang.');
+  }
+  
+  var session = JSON.parse(sessionData);
+  var sh = sheet_('Log_Game');
+  
+  if (!sh) {
+    return {
+      ok: true,
+      progress: {
+        level_sekarang: 1,
+        soal_selesai_level_ini: 0,
+        total_bintang: 0,
+        total_soal_selesai: 0,
+        bintang_per_level: [0, 0, 0, 0, 0]
+      }
+    };
+  }
+  
+  // Baca data log siswa ini untuk game ini
+  var data = sh.getDataRange().getValues();
+  var totalBintang = 0;
+  var totalSoal = 0;
+  var bintangPerLevel = [0, 0, 0, 0, 0];
+  var levelSekarang = 1;
+  var soalSelesaiLevelIni = 0;
+  
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][2] === session.nipd && data[i][5] === gameId) {
+      var level = Number(data[i][6]) || 1;
+      var bintang = Number(data[i][16]) || 0;
+      
+      totalBintang += bintang;
+      totalSoal++;
+      
+      if (level >= 1 && level <= 5) {
+        bintangPerLevel[level - 1] += bintang;
+      }
+      
+      if (level > levelSekarang) {
+        levelSekarang = level;
+        soalSelesaiLevelIni = 1;
+      } else if (level === levelSekarang) {
+        soalSelesaiLevelIni++;
+      }
+    }
+  }
+  
+  return {
+    ok: true,
+    progress: {
+      level_sekarang: levelSekarang,
+      soal_selesai_level_ini: soalSelesaiLevelIni,
+      total_bintang: totalBintang,
+      total_soal_selesai: totalSoal,
+      bintang_per_level: bintangPerLevel
+    }
+  };
+}
+
+// ---------- GET GAME LEADERBOARD ----------
+function getGameLeaderboard_(gameId, kelas) {
+  var sh = sheet_('Log_Game');
+  if (!sh) {
+    return { ok: true, leaderboard: [] };
+  }
+  
+  var data = sh.getDataRange().getValues();
+  var siswaMap = {};
+  
+  // Agregasi bintang per siswa
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][5] === gameId) {
+      // Filter kelas jika ada
+      if (kelas && data[i][4] !== kelas) continue;
+      
+      var nipd = data[i][2];
+      var bintang = Number(data[i][16]) || 0;
+      
+      if (!siswaMap[nipd]) {
+        siswaMap[nipd] = {
+          nipd: nipd,
+          nama: data[i][3],
+          kelas: data[i][4],
+          total_bintang: 0,
+          total_soal: 0
+        };
+      }
+      
+      siswaMap[nipd].total_bintang += bintang;
+      siswaMap[nipd].total_soal++;
+    }
+  }
+  
+  // Convert ke array dan sort
+  var leaderboard = [];
+  for (var key in siswaMap) {
+    leaderboard.push(siswaMap[key]);
+  }
+  
+  leaderboard.sort(function(a, b) {
+    if (b.total_bintang !== a.total_bintang) {
+      return b.total_bintang - a.total_bintang;
+    }
+    return b.total_soal - a.total_soal;
+  });
+  
+  // Ambil top 10
+  return {
+    ok: true,
+    leaderboard: leaderboard.slice(0, 10)
+  };
+}
+
+// ---------- ADMIN GAME MONITORING ----------
+function adminGameMonitoring_(pin, gameId, kelas) {
+  // Validasi PIN Admin
+  var info = info_();
+  var adminPin = String(info.PIN_Admin || '').trim();
+  if (!adminPin || String(pin).trim() !== adminPin) {
+    throw new Error('PIN Admin salah. Akses ditolak.');
+  }
+  
+  var sh = sheet_('Log_Game');
+  if (!sh) {
+    return {
+      ok: true,
+      stats: {
+        total_siswa_aktif: 0,
+        total_soal_selesai: 0,
+        rata_rata_bintang: 0,
+        total_pelanggaran: 0
+      },
+      rekap_siswa: [],
+      log_aktivitas: []
+    };
+  }
+  
+  var data = sh.getDataRange().getValues();
+  var siswaMap = {};
+  var totalSoal = 0;
+  var totalBintang = 0;
+  var totalPelanggaran = 0;
+  var logAktivitas = [];
+  
+  for (var i = 1; i < data.length; i++) {
+    if (data[i][5] === gameId) {
+      // Filter kelas jika ada
+      if (kelas && kelas !== 'Semua' && data[i][4] !== kelas) continue;
+      
+      var nipd = data[i][2];
+      var bintang = Number(data[i][16]) || 0;
+      var pelanggaran = String(data[i][17] || '').trim();
+      var pelanggaranCount = pelanggaran ? pelanggaran.split(',').length : 0;
+      
+      if (!siswaMap[nipd]) {
+        siswaMap[nipd] = {
+          nipd: nipd,
+          nama: data[i][3],
+          kelas: data[i][4],
+          level_tertinggi: 0,
+          total_bintang: 0,
+          total_soal: 0,
+          total_pelanggaran: 0,
+          rata_durasi: 0
+        };
+      }
+      
+      var level = Number(data[i][6]) || 1;
+      if (level > siswaMap[nipd].level_tertinggi) {
+        siswaMap[nipd].level_tertinggi = level;
+      }
+      
+      siswaMap[nipd].total_bintang += bintang;
+      siswaMap[nipd].total_soal++;
+      siswaMap[nipd].total_pelanggaran += pelanggaranCount;
+      siswaMap[nipd].rata_durasi += Number(data[i][13]) || 0;
+      
+      totalSoal++;
+      totalBintang += bintang;
+      totalPelanggaran += pelanggaranCount;
+      
+      // Log aktivitas terbaru (max 50)
+      if (logAktivitas.length < 50) {
+        logAktivitas.push({
+          timestamp: data[i][0],
+          nama: data[i][3],
+          kelas: data[i][4],
+          level: level,
+          soal_ke: data[i][7],
+          bintang: bintang,
+          pelanggaran: pelanggaranCount
+        });
+      }
+    }
+  }
+  
+  // Convert ke array
+  var rekapSiswa = [];
+  for (var key in siswaMap) {
+    var s = siswaMap[key];
+    s.rata_durasi = s.total_soal > 0 ? Math.round(s.rata_durasi / s.total_soal) : 0;
+    rekapSiswa.push(s);
+  }
+  
+  // Sort by total bintang
+  rekapSiswa.sort(function(a, b) {
+    return b.total_bintang - a.total_bintang;
+  });
+  
+  return {
+    ok: true,
+    stats: {
+      total_siswa_aktif: Object.keys(siswaMap).length,
+      total_soal_selesai: totalSoal,
+      rata_rata_bintang: totalSoal > 0 ? (totalBintang / totalSoal).toFixed(2) : 0,
+      total_pelanggaran: totalPelanggaran
+    },
+    rekap_siswa: rekapSiswa,
+    log_aktivitas: logAktivitas.reverse()
+  };
+}

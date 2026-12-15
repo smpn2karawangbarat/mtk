@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Game Matematika - SMPN 2 Karawang Barat</title>
+  <link rel="stylesheet" href="hub.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🎲 Portal Game Matematika Interaktif</h1>
+      <p class="subtitle">SMPN 2 Karawang Barat - Latihan Mandiri</p>
+    </header>
+
+    <!-- Tema & Suara -->
+    <div class="controls">
+      <div class="theme-selector">
+        <label>Tema Warna:</label>
+        <select id="theme-select">
+          <option value="pink">🌸 Merah Muda (PhET)</option>
+          <option value="blue">💙 Biru</option>
+          <option value="green">💚 Hijau</option>
+          <option value="purple">💜 Ungu</option>
+        </select>
+      </div>
+      <button id="sound-toggle" class="sound-btn">🔊 Suara Aktif</button>
+    </div>
+
+    <!-- Game Grid -->
+    <div class="game-grid">
+      <!-- Game 1: Timbangan Aljabar -->
+      <div class="game-card active" data-game="timbangan_aljabar">
+        <div class="game-icon">⚖️</div>
+        <h3>Timbangan Aljabar</h3>
+        <p class="game-desc">Solve It! - Temukan nilai X dengan keseimbangan</p>
+        <div class="game-meta">
+          <span class="levels">5 Level</span>
+          <span class="stars">⭐⭐⭐⭐</span>
+        </div>
+        <button class="play-btn">Mulai Main</button>
+      </div>
+
+      <!-- Coming Soon Slots -->
+      <div class="game-card disabled">
+        <div class="game-icon">🎯</div>
+        <h3>Coming Soon</h3>
+        <p class="game-desc">Game 2 segera hadir!</p>
+        <div class="game-meta">
+          <span class="levels">🔒</span>
+        </div>
+      </div>
+
+      <div class="game-card disabled">
+        <div class="game-icon">🧩</div>
+        <h3>Coming Soon</h3>
+        <p class="game-desc">Game 3 segera hadir!</p>
+        <div class="game-meta">
+          <span class="levels">🔒</span>
+        </div>
+      </div>
+
+      <div class="game-card disabled">
+        <div class="game-icon">🎲</div>
+        <h3>Coming Soon</h3>
+        <p class="game-desc">Game 4 segera hadir!</p>
+        <div class="game-meta">
+          <span class="levels">🔒</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <a href="../" class="back-btn">🏠 Kembali ke Dashboard Ujian</a>
+      <a href="admin.html" class="admin-link">👨‍🏫 Monitoring Guru</a>
+    </footer>
+  </div>
+
+  <script src="hub.js"></script>
+</body>
+</html>

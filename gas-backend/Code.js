@@ -70,6 +70,12 @@ function route_(r) {
   if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu, r.pembahasan_aktif);
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
   if (a === 'export_all_sheets') return exportAllSheets_(r.pin);
+  // Game endpoints (Games.gs)
+  if (a === 'login_game') return loginGame_(r.nipd, r.pin, r.game_id);
+  if (a === 'log_game_activity') return logGameActivity_(r.token, r);
+  if (a === 'get_game_progress') return getGameProgress_(r.token, r.game_id);
+  if (a === 'get_game_leaderboard') return getGameLeaderboard_(r.game_id, r.kelas);
+  if (a === 'admin_game_monitoring') return adminGameMonitoring_(r.pin, r.game_id, r.kelas);
   throw new Error('Aksi tidak dikenal: ' + a);
 }
 

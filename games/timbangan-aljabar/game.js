@@ -1,0 +1,558 @@
+/* ========================================
+   GAME.JS - Logika Utama Game
+   ======================================== */
+
+// API URL
+const API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA/exec';
+
+// Game state
+let gameState = {
+  token: '',
+  sessionId: '',
+  siswa: {},
+  gameId: 'timbangan_aljabar',
+  level: 1,
+  soalKe: 1,
+  currentSoal: null,
+  currentState: null,
+  history: [],
+  stepCount: 0,
+  startTime: 0,
+  hintUsed: 0,
+  refreshCount: 0,
+  maxRefresh: 3,
+  violations: [],
+  selectedOp: '+',
+  currentValue: 1,
+  isX: false
+};
+
+// Audio context
+let audioCtx = null;
+let soundEnabled = true;
+
+// Init
+function init() {
+  // Load session
+  gameState.token = sessionStorage.getItem('game_token') || '';
+  gameState.sessionId = sessionStorage.getItem('game_session_id') || '';
+  gameState.siswa = JSON.parse(sessionStorage.getItem('game_siswa') || '{}');
+  gameState.gameId = sessionStorage.getItem('game_id') || 'timbangan_aljabar';
+  
+  if (!gameState.token) {
+    window.location.href = '../auth.html?game=' + gameState.gameId;
+    return;
+  }
+  
+  // Setup UI
+  document.getElementById('student-name').textContent = `👤 ${gameState.siswa.nama} (${gameState.siswa.kelas})`;
+  
+  // Load progress
+  loadProgress();
+  
+  // Setup event listeners
+  setupEventListeners();
+  
+  // Setup anti-cheat
+  setupAntiCheat();
+  
+  // Start first soal
+  startSoal();
+}
+
+// Load progress from server
+async function loadProgress() {
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'get_game_progress',
+        token: gameState.token,
+        game_id: gameState.gameId
+      })
+    });
+    
+    const data = await response.json();
+    if (data.ok && data.progress) {
+      gameState.level = data.progress.level_sekarang || 1;
+      gameState.soalKe = (data.progress.soal_selesai_level_ini % 10) + 1;
+    }
+  } catch (err) {
+    console.error('Error loading progress:', err);
+  }
+}
+
+// Setup event listeners
+function setupEventListeners() {
+  // Operation buttons
+  document.querySelectorAll('.op-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.op-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      gameState.selectedOp = this.dataset.op;
+      playSound(440, 50);
+    });
+  });
+  
+  // Value stepper
+  document.getElementById('value-down').addEventListener('click', () => {
+    if (gameState.currentValue > 1) {
+      gameState.currentValue--;
+      updateValueDisplay();
+      playSound(392, 30);
+    }
+  });
+  
+  document.getElementById('value-up').addEventListener('click', () => {
+    if (gameState.currentValue < 10) {
+      gameState.currentValue++;
+      updateValueDisplay();
+      playSound(523, 30);
+    }
+  });
+  
+  // Toggle X/angka untuk + dan -
+  document.getElementById('value-type').addEventListener('click', () => {
+    if (gameState.selectedOp === '+' || gameState.selectedOp === '-') {
+      gameState.isX = !gameState.isX;
+      updateValueDisplay();
+      playSound(659, 50);
+    }
+  });
+  
+  // Apply button
+  document.getElementById('apply-btn').addEventListener('click', applyOperation);
+  
+  // Control buttons
+  document.getElementById('undo-btn').addEventListener('click', undoStep);
+  document.getElementById('refresh-btn').addEventListener('click', refreshSoal);
+  document.getElementById('hint-btn').addEventListener('click', showHint);
+  document.getElementById('tunda-btn').addEventListener('click', tundaSoal);
+  document.getElementById('check-btn').addEventListener('click', checkAnswer);
+  
+  // Exit button
+  document.getElementById('exit-btn').addEventListener('click', () => {
+    if (confirm('Yakin ingin keluar? Progres akan tersimpan.')) {
+      window.location.href = '../index.html';
+    }
+  });
+  
+  // Next button in modal
+  document.getElementById('next-btn').addEventListener('click', nextSoal);
+}
+
+// Update value display
+function updateValueDisplay() {
+  const display = document.getElementById('value-display');
+  const type = document.getElementById('value-type');
+  
+  if (gameState.isX && (gameState.selectedOp === '+' || gameState.selectedOp === '-')) {
+    display.textContent = gameState.currentValue + 'x';
+    type.textContent = 'variabel';
+  } else {
+    display.textContent = gameState.currentValue;
+    type.textContent = 'angka';
+    gameState.isX = false;
+  }
+}
+
+// Start soal
+function startSoal() {
+  // Generate soal
+  const seed = gameState.level * 1000 + gameState.soalKe;
+  gameState.currentSoal = generateSoal(gameState.level, seed);
+  gameState.currentState = {
+    kiri: JSON.parse(JSON.stringify(gameState.currentSoal.kiri)),
+    kanan: JSON.parse(JSON.stringify(gameState.currentSoal.kanan)),
+    x: gameState.currentSoal.x
+  };
+  
+  // Reset state
+  gameState.history = [{
+    state: JSON.parse(JSON.stringify(gameState.currentState)),
+    description: 'Mulai: ' + gameState.currentSoal.soal
+  }];
+  gameState.stepCount = 0;
+  gameState.startTime = Date.now();
+  gameState.hintUsed = 0;
+  gameState.refreshCount = 0;
+  gameState.violations = [];
+  
+  // Update UI
+  updateUI();
+  updateTimer();
+}
+
+// Update UI
+function updateUI() {
+  document.getElementById('level-display').textContent = `Level ${gameState.level}`;
+  document.getElementById('soal-display').textContent = `Soal ${gameState.soalKe}/10`;
+  document.getElementById('equation-display').textContent = gameState.currentSoal.soal;
+  
+  updateTimbangan(gameState.currentState);
+  updateHistory();
+  updateUndoButton();
+}
+
+// Update history
+function updateHistory() {
+  const historyList = document.getElementById('history-list');
+  historyList.innerHTML = '';
+  
+  gameState.history.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML = `${idx + 1}. ${item.description}`;
+    historyList.appendChild(div);
+  });
+  
+  historyList.scrollTop = historyList.scrollHeight;
+}
+
+// Update undo button
+function updateUndoButton() {
+  const undoBtn = document.getElementById('undo-btn');
+  undoBtn.disabled = gameState.history.length <= 1;
+}
+
+// Apply operation
+function applyOperation() {
+  const op = gameState.selectedOp;
+  const value = gameState.currentValue;
+  const isX = gameState.isX;
+  
+  // Validate
+  if ((op === '×' || op === '÷') && isX) {
+    showToast('Tidak bisa × atau ÷ dengan variabel x');
+    return;
+  }
+  
+  if (op === '÷' && value === 0) {
+    showToast('Tidak bisa bagi dengan 0');
+    return;
+  }
+  
+  // Apply
+  const newState = applyOperation(gameState.currentState, op, value, isX);
+  
+  if (!newState) {
+    showToast('Operasi tidak valid');
+    return;
+  }
+  
+  // Check for step merging
+  const lastHistory = gameState.history[gameState.history.length - 1];
+  const canMerge = gameState.history.length > 1 && 
+                   lastHistory.op === op && 
+                   lastHistory.isX === isX;
+  
+  if (canMerge) {
+    // Merge step
+    lastHistory.value += (op === '+' || op === '×') ? value : -value;
+    lastHistory.description = formatStepDescription(op, lastHistory.value, isX, newState);
+  } else {
+    // New step
+    gameState.stepCount++;
+    gameState.history.push({
+      state: JSON.parse(JSON.stringify(newState)),
+      description: formatStepDescription(op, value, isX, newState),
+      op: op,
+      value: value,
+      isX: isX
+    });
+  }
+  
+  gameState.currentState = newState;
+  
+  updateUI();
+  playSound(523, 100);
+  
+  // Check if solved
+  if (isSolved(newState)) {
+    setTimeout(checkAnswer, 500);
+  }
+}
+
+// Format step description
+function formatStepDescription(op, value, isX, newState) {
+  const opName = { '+': 'Tambah', '-': 'Kurang', '×': 'Kali', '÷': 'Bagi' }[op];
+  const val = isX ? value + 'x' : value;
+  const leftStr = termsToString(newState.kiri.terms);
+  const rightStr = termsToString(newState.kanan.terms);
+  return `${opName} ${val}: <code>${leftStr} = ${rightStr}</code>`;
+}
+
+// Undo step
+function undoStep() {
+  if (gameState.history.length <= 1) return;
+  
+  gameState.history.pop();
+  const last = gameState.history[gameState.history.length - 1];
+  gameState.currentState = JSON.parse(JSON.stringify(last.state));
+  gameState.stepCount = Math.max(0, gameState.stepCount - 1);
+  
+  updateUI();
+  playSound(392, 100);
+}
+
+// Refresh soal
+function refreshSoal() {
+  if (gameState.refreshCount >= gameState.maxRefresh) {
+    showToast('Refresh sudah habis (3×)');
+    return;
+  }
+  
+  if (!confirm('Refresh soal? Langkah akan direset.')) return;
+  
+  gameState.refreshCount++;
+  showToast(`Refresh digunakan. Sisa ${gameState.maxRefresh - gameState.refreshCount}×`);
+  
+  startSoal();
+  playSound(659, 150);
+}
+
+// Show hint
+function showHint() {
+  gameState.hintUsed++;
+  
+  const hint = getHint(gameState.currentState);
+  
+  if (gameState.hintUsed >= 3) {
+    if (gameState.refreshCount >= gameState.maxRefresh) {
+      showToast('Hint ke-3+ habis. Refresh habis. Selesaikan soal!');
+    } else {
+      gameState.refreshCount++;
+      showToast(`Hint ke-${gameState.hintUsed}: ${hint} (Potong 1 refresh)`);
+    }
+  } else {
+    showToast(`💡 Hint: ${hint}`);
+  }
+  
+  playSound(784, 150);
+}
+
+// Tunda soal
+async function tundaSoal() {
+  if (!confirm('Simpan progres dan keluar?')) return;
+  
+  // Log progress
+  await logActivity('TUNDA', 0);
+  
+  window.location.href = '../index.html';
+}
+
+// Check answer
+async function checkAnswer() {
+  const solved = isSolved(gameState.currentState);
+  
+  if (!solved) {
+    showToast('Belum selesai! x harus sendirian di ruas kiri.');
+    return;
+  }
+  
+  const jawabanSiswa = gameState.currentState.kanan.terms[0].coef;
+  const jawabanBenar = gameState.currentSoal.x;
+  const benar = Math.abs(jawabanSiswa - jawabanBenar) < 0.001;
+  
+  const durasi = Math.floor((Date.now() - gameState.startTime) / 1000);
+  
+  // Hitung bintang
+  let bintang = 0;
+  const optimal = gameState.currentSoal.langkahOptimal;
+  const targetWaktu = gameState.currentSoal.targetWaktu;
+  const maxSteps = Math.max(optimal * 3, 10);
+  
+  if (benar) {
+    if (gameState.stepCount <= optimal && durasi <= targetWaktu) {
+      bintang = 4; // ⭐⭐⭐⭐
+    } else if (gameState.stepCount <= optimal || (gameState.stepCount === optimal + 1 && durasi <= targetWaktu)) {
+      bintang = 3; // ⭐⭐⭐
+    } else if (gameState.stepCount <= optimal + 2) {
+      bintang = 2; // ⭐⭐
+    } else if (gameState.stepCount <= maxSteps && gameState.refreshCount < gameState.maxRefresh) {
+      bintang = 1; // ⭐
+    } else {
+      bintang = 0; // Melebihi batas
+    }
+  }
+  
+  // Log activity
+  await logActivity(benar ? 'BENAR' : 'SALAH', bintang);
+  
+  // Show result modal
+  showResultModal(benar, bintang, durasi, optimal);
+  
+  if (benar) {
+    animateCelebration();
+    playSound(1046, 300);
+  } else {
+    playSound(220, 300);
+  }
+}
+
+// Log activity
+async function logActivity(status, bintang) {
+  const durasi = Math.floor((Date.now() - gameState.startTime) / 1000);
+  
+  try {
+    await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'log_game_activity',
+        token: gameState.token,
+        game_session_id: gameState.sessionId,
+        game_id: gameState.gameId,
+        level: gameState.level,
+        soal_ke: gameState.soalKe,
+        soal: gameState.currentSoal.soal,
+        jawaban_benar: gameState.currentSoal.x,
+        jawaban_siswa: isSolved(gameState.currentState) ? gameState.currentState.kanan.terms[0].coef : 0,
+        jumlah_langkah: gameState.stepCount,
+        langkah_optimal: gameState.currentSoal.langkahOptimal,
+        durasi_detik: durasi,
+        hint_dipakai: gameState.hintUsed,
+        status: status,
+        bintang: bintang,
+        log_pelanggaran: gameState.violations.join(', ')
+      })
+    });
+  } catch (err) {
+    console.error('Error logging activity:', err);
+  }
+}
+
+// Show result modal
+function showResultModal(benar, bintang, durasi, optimal) {
+  const modal = document.getElementById('result-modal');
+  const icon = document.getElementById('result-icon');
+  const title = document.getElementById('result-title');
+  const stars = document.getElementById('result-stars');
+  const stepsTaken = document.getElementById('steps-taken');
+  const stepsOptimal = document.getElementById('steps-optimal');
+  const timeTaken = document.getElementById('time-taken');
+  
+  if (benar) {
+    icon.textContent = bintang >= 3 ? '🎉' : bintang >= 2 ? '👍' : '✓';
+    title.textContent = 'Jawaban Benar!';
+    stars.textContent = '⭐'.repeat(bintang) + '☆'.repeat(4 - bintang);
+  } else {
+    icon.textContent = '😢';
+    title.textContent = 'Jawaban Salah';
+    stars.textContent = '☆☆☆☆';
+  }
+  
+  stepsTaken.textContent = gameState.stepCount;
+  stepsOptimal.textContent = optimal;
+  timeTaken.textContent = durasi;
+  
+  modal.classList.add('show');
+}
+
+// Next soal
+function nextSoal() {
+  document.getElementById('result-modal').classList.remove('show');
+  
+  gameState.soalKe++;
+  if (gameState.soalKe > 10) {
+    gameState.soalKe = 1;
+    gameState.level++;
+    
+    if (gameState.level > 5) {
+      alert('Selamat! Kamu sudah menyelesaikan semua level!');
+      window.location.href = '../index.html';
+      return;
+    }
+  }
+  
+  startSoal();
+}
+
+// Timer
+function updateTimer() {
+  setInterval(() => {
+    if (!gameState.startTime) return;
+    
+    const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    
+    document.getElementById('timer').textContent = 
+      `⏱️ ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }, 1000);
+}
+
+// Toast notification
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3000);
+}
+
+// Sound
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+}
+
+function playSound(freq, duration) {
+  if (!soundEnabled || !audioCtx) return;
+  
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  
+  osc.frequency.value = freq;
+  osc.type = 'sine';
+  
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration / 1000);
+  
+  osc.start(audioCtx.currentTime);
+  osc.stop(audioCtx.currentTime + duration / 1000);
+}
+
+// Anti-cheat
+function setupAntiCheat() {
+  // Disable right-click
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  
+  // Disable copy/cut/paste
+  document.addEventListener('copy', e => e.preventDefault());
+  document.addEventListener('cut', e => e.preventDefault());
+  document.addEventListener('paste', e => e.preventDefault());
+  
+  // Detect tab switch
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      gameState.violations.push('Pindah tab ' + new Date().toLocaleTimeString());
+      showToast('⚠️ Terdeteksi pindah tab');
+    }
+  });
+  
+  window.addEventListener('blur', () => {
+    gameState.violations.push('Blur window ' + new Date().toLocaleTimeString());
+  });
+  
+  // Block DevTools shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || 
+        (e.ctrlKey && e.shiftKey && e.key === 'I') ||
+        (e.ctrlKey && e.key === 'u') ||
+        e.key === 'PrintScreen') {
+      e.preventDefault();
+      gameState.violations.push('DevTools attempt ' + new Date().toLocaleTimeString());
+      showToast('⚠️ Shortcut diblokir');
+    }
+  });
+}
+
+// Init on load
+document.addEventListener('DOMContentLoaded', init);
+document.body.addEventListener('click', initAudio, { once: true });

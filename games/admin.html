@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoring Game - Admin</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-screen">
+      <div class="login-card">
+        <h2>🔐 Monitoring Game - Admin</h2>
+        <p class="subtitle">Masukkan PIN Admin untuk akses</p>
+        
+        <form id="admin-login-form">
+          <div class="form-group">
+            <input 
+              type="password" 
+              id="admin-pin" 
+              placeholder="PIN Admin"
+              maxlength="8"
+              required
+            >
+          </div>
+          
+          <div id="login-error" class="error-msg" style="display: none;"></div>
+          
+          <button type="submit" class="btn btn-primary">Masuk</button>
+        </form>
+        
+        <a href="index.html" class="back-link">◀ Kembali ke Game Hub</a>
+      </div>
+    </div>
+
+    <!-- Dashboard Screen -->
+    <div id="dashboard-screen" class="dashboard-screen" style="display: none;">
+      <header class="header">
+        <h1>📊 Monitoring Latihan Game</h1>
+        <button id="logout-btn" class="logout-btn">Keluar</button>
+      </header>
+
+      <!-- Filters -->
+      <div class="filters">
+        <select id="filter-game">
+          <option value="timbangan_aljabar">Timbangan Aljabar</option>
+        </select>
+        
+        <select id="filter-kelas">
+          <option value="Semua">Semua Kelas</option>
+          <option value="8.A">8.A</option>
+          <option value="8.B">8.B</option>
+          <option value="8.C">8.C</option>
+          <option value="8.D">8.D</option>
+          <option value="8.E">8.E</option>
+          <option value="8.F">8.F</option>
+        </select>
+        
+        <button id="refresh-data" class="btn btn-secondary">🔄 Refresh Data</button>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">👥</div>
+          <div class="stat-info">
+            <div class="stat-label">Siswa Aktif</div>
+            <div class="stat-value" id="stat-siswa">0</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">📝</div>
+          <div class="stat-info">
+            <div class="stat-label">Total Soal Selesai</div>
+            <div class="stat-value" id="stat-soal">0</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">⭐</div>
+          <div class="stat-info">
+            <div class="stat-label">Rata-rata Bintang</div>
+            <div class="stat-value" id="stat-bintang">0</div>
+          </div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">⚠️</div>
+          <div class="stat-info">
+            <div class="stat-label">Total Pelanggaran</div>
+            <div class="stat-value" id="stat-pelanggaran">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekap Siswa Table -->
+      <div class="section">
+        <h2>Rekap Progres Siswa</h2>
+        <div class="table-container">
+          <table id="rekap-table">
+            <thead>
+              <tr>
+                <th>NIPD</th>
+                <th>Nama</th>
+                <th>Kelas</th>
+                <th>Level Tertinggi</th>
+                <th>Total Bintang</th>
+                <th>Total Soal</th>
+                <th>Rata Durasi</th>
+                <th>Pelanggaran</th>
+              </tr>
+            </thead>
+            <tbody id="rekap-tbody">
+              <tr>
+                <td colspan="8" class="loading">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Log Aktivitas -->
+      <div class="section">
+        <h2>Log Aktivitas Terbaru (50 terakhir)</h2>
+        <div class="table-container">
+          <table id="log-table">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Nama</th>
+                <th>Kelas</th>
+                <th>Level</th>
+                <th>Soal</th>
+                <th>Bintang</th>
+                <th>Pelanggaran</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody">
+              <tr>
+                <td colspan="7" class="loading">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

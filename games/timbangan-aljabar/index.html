@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timbangan Aljabar - Solve It!</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <div class="game-container">
+    <!-- Header -->
+    <header class="game-header">
+      <div class="student-info">
+        <span id="student-name">👤 Loading...</span>
+      </div>
+      <div class="timer">
+        <span id="timer">⏱️ 00:00</span>
+      </div>
+      <button id="exit-btn" class="exit-btn">🏠 Keluar</button>
+    </header>
+
+    <!-- Progress Bar -->
+    <div class="progress-bar">
+      <div class="level-info">
+        <span id="level-display">Level 1</span>
+        <span id="soal-display">Soal 1/10</span>
+      </div>
+      <div class="stars-display" id="stars-display">
+        ☆☆☆☆
+      </div>
+    </div>
+
+    <!-- Main Game Area -->
+    <div class="game-area">
+      <!-- Soal Display -->
+      <div class="soal-display">
+        <h3>Temukan nilai x:</h3>
+        <div class="equation" id="equation-display">x + 5 = 12</div>
+      </div>
+
+      <!-- Timbangan SVG -->
+      <div class="timbangan-container">
+        <svg id="timbangan-svg" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg">
+          <!-- Pivot -->
+          <line x1="400" y1="200" x2="400" y2="350" stroke="#8b4513" stroke-width="8"/>
+          <circle cx="400" cy="350" r="15" fill="#8b4513"/>
+          
+          <!-- Beam -->
+          <line id="beam" x1="150" y1="200" x2="650" y2="200" stroke="#cd853f" stroke-width="12"/>
+          <circle cx="400" cy="200" r="20" fill="#cd853f" stroke="#8b4513" stroke-width="3"/>
+          
+          <!-- Left Plate -->
+          <g id="left-plate">
+            <line x1="250" y1="200" x2="250" y2="250" stroke="#666" stroke-width="3"/>
+            <ellipse cx="250" cy="260" rx="80" ry="15" fill="#ddd" stroke="#999" stroke-width="2"/>
+            <text id="left-text" x="250" y="270" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">2x + 5</text>
+          </g>
+          
+          <!-- Right Plate -->
+          <g id="right-plate">
+            <line x1="550" y1="200" x2="550" y2="250" stroke="#666" stroke-width="3"/>
+            <ellipse cx="550" cy="260" rx="80" ry="15" fill="#ddd" stroke="#999" stroke-width="2"/>
+            <text id="right-text" x="550" y="270" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">13</text>
+          </g>
+          
+          <!-- Balance Text -->
+          <text id="balance-text" x="400" y="380" text-anchor="middle" font-size="18" font-weight="bold" fill="#16a34a">SEIMBANG</text>
+        </svg>
+      </div>
+
+      <!-- Operations Panel -->
+      <div class="operations-panel">
+        <div class="op-title">Operasi pada Kedua Ruas:</div>
+        <div class="op-buttons">
+          <button class="op-btn" data-op="+">➕</button>
+          <button class="op-btn" data-op="-">➖</button>
+          <button class="op-btn" data-op="×">✖️</button>
+          <button class="op-btn" data-op="÷">➗</button>
+        </div>
+        
+        <div class="value-stepper">
+          <label>Nilai:</label>
+          <button id="value-down" class="stepper-btn">▼</button>
+          <span id="value-display">1</span>
+          <button id="value-up" class="stepper-btn">▲</button>
+          <span id="value-type">angka</span>
+        </div>
+        
+        <button id="apply-btn" class="apply-btn">Terapkan ke Kedua Ruas</button>
+      </div>
+
+      <!-- History Panel -->
+      <div class="history-panel">
+        <div class="history-header">
+          <h4>Riwayat Langkah:</h4>
+          <button id="undo-btn" class="undo-btn">↶ Undo</button>
+        </div>
+        <div id="history-list" class="history-list">
+          <div class="history-item">1. Mulai: <code>2x + 5 = 13</code></div>
+        </div>
+      </div>
+
+      <!-- Control Buttons -->
+      <div class="control-buttons">
+        <button id="refresh-btn" class="ctrl-btn">🔄 Refresh Soal</button>
+        <button id="hint-btn" class="ctrl-btn">💡 Hint</button>
+        <button id="tunda-btn" class="ctrl-btn">⏸️ Tunda</button>
+        <button id="check-btn" class="ctrl-btn primary">✓ Cek Jawaban</button>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Modal Result -->
+    <div id="result-modal" class="modal">
+      <div class="modal-content">
+        <div id="result-icon" class="result-icon">🎉</div>
+        <h2 id="result-title">Jawaban Benar!</h2>
+        <div id="result-stars" class="result-stars">⭐⭐⭐⭐</div>
+        <div id="result-stats" class="result-stats">
+          <p>Langkah: <strong id="steps-taken">3</strong> / <strong id="steps-optimal">2</strong> (Optimal)</p>
+          <p>Waktu: <strong id="time-taken">45</strong> detik</p>
+        </div>
+        <button id="next-btn" class="modal-btn">Lanjut ke Soal Berikutnya →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="generator.js"></script>
+  <script src="timbangan.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
