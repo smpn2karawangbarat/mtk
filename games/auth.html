@@ -50,15 +50,20 @@
         <!-- PIN -->
         <div class="form-group">
           <label for="pin">PIN (Tanggal Lahir)</label>
-          <input 
-            type="password" 
-            id="pin" 
-            placeholder="ddmmyyyy (8 digit)"
-            maxlength="8"
-            pattern="[0-9]{8}"
-            required
-          >
-          <small class="helper-text">Contoh: 15012010</small>
+          <div class="pin-input-wrapper">
+            <input 
+              type="password" 
+              id="pin" 
+              placeholder="DDMMYYYY (contoh: 15082010)"
+              maxlength="8"
+              pattern="[0-9]{8}"
+              required
+            >
+            <button type="button" id="toggle-pin" class="toggle-pin-btn" title="Tampilkan/Sembunyikan PIN">
+              👁️
+            </button>
+          </div>
+          <small class="helper-text">Contoh: 15082010</small>
         </div>
 
         <!-- Warning -->

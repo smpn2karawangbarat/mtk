@@ -182,3 +182,13 @@ const gameTitles = {
 };
 
 document.getElementById('game-title').textContent = gameTitles[gameId] || 'Game Matematika';
+
+// Toggle PIN visibility
+document.getElementById('toggle-pin').addEventListener('click', function() {
+  const pinInput = document.getElementById('pin');
+  const isPassword = pinInput.type === 'password';
+  
+  pinInput.type = isPassword ? 'text' : 'password';
+  this.textContent = isPassword ? '🙈' : '👁️';
+  this.title = isPassword ? 'Sembunyikan PIN' : 'Tampilkan PIN';
+});

@@ -80,6 +80,34 @@ body {
   color: var(--text);
 }
 
+.pin-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pin-input-wrapper input {
+  flex: 1;
+  padding-right: 50px;
+}
+
+.toggle-pin-btn {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 5px 10px;
+  transition: all 0.2s ease;
+  opacity: 0.6;
+}
+
+.toggle-pin-btn:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
 .form-group select,
 .form-group input[type="text"],
 .form-group input[type="password"] {

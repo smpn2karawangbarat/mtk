@@ -6,7 +6,7 @@
 
 // ---------- LOGIN GAME ----------
 function loginGame_(nipd, pin, gameId) {
-  var n = String(nipd), p = String(pin), g = String(gameId);
+  var n = String(nipd).trim(), p = String(pin).trim(), g = String(gameId);
   
   // Rate limiting: 5 percobaan salah -> lock 5 menit
   var cache = CacheService.getScriptCache();
@@ -19,9 +19,9 @@ function loginGame_(nipd, pin, gameId) {
   
   // Validasi siswa & PIN (pakai fungsi existing)
   var s = siswa_(n);
-  var pinBenar = String(s.LAHIR || '').replace(/[^0-9]/g, '');
   
-  if (p !== pinBenar) {
+  // Gunakan logika pinOk_ yang sama dengan loginSiswa_
+  if (!pinOk_(s, p)) {
     var attempts = Number(cache.get(attemptKey) || 0) + 1;
     cache.put(attemptKey, String(attempts), 300);
     
