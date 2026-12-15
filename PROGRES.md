@@ -73,6 +73,7 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
     - **Tools**: `tools/build_db.py` updated untuk sheet `Log_Game`.
     - **Dokumentasi**: `games/RANCANGAN-GAME.md`, `games/README.md`.
     - **Status**: Frontend 100% selesai, backend 100% selesai. Siap untuk testing & deployment.
+  - **2026-12-15 @23**: Fix bug autocomplete nama siswa di `games/auth.js` - ganti property `NIPD`, `NAMA` (uppercase) menjadi `nipd`, `nama` (lowercase) untuk match dengan format response endpoint `siswa_list` di backend (`Code.js` line 261).
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

@@ -63,7 +63,7 @@ namaInput.addEventListener('input', function(e) {
   
   // Filter siswa (max 5 results)
   const matches = siswaList
-    .filter(s => s.NAMA.toUpperCase().includes(query))
+    .filter(s => s.nama.toUpperCase().includes(query))
     .slice(0, 5);
   
   if (matches.length === 0) {
@@ -77,15 +77,15 @@ namaInput.addEventListener('input', function(e) {
     item.className = 'autocomplete-item';
     
     // Highlight matching text
-    const nama = siswa.NAMA;
+    const nama = siswa.nama;
     const index = nama.toUpperCase().indexOf(query);
     const before = nama.substring(0, index);
     const match = nama.substring(index, index + query.length);
     const after = nama.substring(index + query.length);
     
     item.innerHTML = `${before}<strong>${match}</strong>${after}`;
-    item.dataset.nipd = siswa.NIPD;
-    item.dataset.nama = siswa.NAMA;
+    item.dataset.nipd = siswa.nipd;
+    item.dataset.nama = siswa.nama;
     
     item.addEventListener('click', function() {
       namaInput.value = this.dataset.nama;
