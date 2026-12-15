@@ -553,7 +553,7 @@ function review_(nipd, pen, bag, detail) {
     
     // Jika Pembahasan_Aktif = Tidak, hapus kunci jawaban dari hasil
     if (!pembahasanAktif) {
-      hasil = { jwb: hasil.jwb, benar: null, poin: hasil.poin }; // Hapus info kunci
+      hasil = { jawab: hasil.jawab, benar: null, poin: hasil.poin }; // Hapus info kunci, pertahankan jawab
     }
     
     return { 
@@ -1032,10 +1032,21 @@ function sertifikatHasil_(nipd, kode, token) {
   // Hitung nilai akhir dan predikat
   var nilaiAkhir = Math.round(totalSkor / nb * 100) / 100;
   var predikat = '';
-  if (nilaiAkhir >= 85) predikat = 'Sangat Baik';
-  else if (nilaiAkhir >= 75) predikat = 'Baik';
-  else if (nilaiAkhir >= 60) predikat = 'Cukup';
-  else predikat = 'Kurang';
+  var motivasi = '';
+  
+  if (nilaiAkhir >= 85) {
+    predikat = 'Sangat Baik';
+    motivasi = 'Luar biasa! Pertahankan ketekunan, ketelitian, dan semangat belajarmu untuk terus meraih prestasi terbaik di bidang Matematika.';
+  } else if (nilaiAkhir >= 75) {
+    predikat = 'Baik';
+    motivasi = 'Hasil yang membanggakan! Teruslah berlatih dan tingkatkan ketelitianmu agar meraih capaian yang lebih optimal lagi.';
+  } else if (nilaiAkhir >= 60) {
+    predikat = 'Cukup';
+    motivasi = 'Usaha yang baik! Jangan ragu untuk mengulang kembali materi dan berlatih soal agar pemahamanmu semakin kuat.';
+  } else {
+    predikat = 'Kurang';
+    motivasi = 'Tetap semangat belajar! Jadikan hasil ini sebagai langkah awal untuk lebih giat berlatih dan bertanya kepada guru.';
+  }
   
   // Ambil materi dari penilaian (fallback jika kosong)
   var materi = String(pen.Materi || '').trim();
@@ -1070,6 +1081,7 @@ function sertifikatHasil_(nipd, kode, token) {
       bagian: bagianData,
       nilai_akhir: nilaiAkhir,
       predikat: predikat,
+      motivasi: motivasi,
       tanggal_selesai: tanggalSelesai
     }
   };
