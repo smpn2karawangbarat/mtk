@@ -8,129 +8,99 @@
 </head>
 <body>
   <div class="game-container">
-    <!-- Header -->
     <header class="game-header">
-      <div class="game-title-container">
-        <h1 class="game-title">⚖️ Timbangan Aljabar</h1>
-        <p class="game-subtitle">Solve It!</p>
+      <div class="header-top">
+        <h1 class="game-title">&#x2696;&#xFE0F; Timbangan Aljabar</h1>
+        <button id="tunda-btn" class="tunda-btn">&#x23F8; Tunda</button>
       </div>
-      <div class="student-info">
-        <span id="student-name">👤 Loading...</span>
-      </div>
-      <div class="timer">
-        <span id="timer">⏱️ 00:00</span>
-      </div>
-      <button id="tunda-btn" class="tunda-btn">⏸️ Tunda</button>
-    </header>
-
-    <!-- Progress Bar -->
-    <div class="progress-bar">
-      <div class="level-info">
+      <div class="header-info">
+        <span id="student-name">Loading...</span>
         <span id="level-display">Level 1</span>
         <span id="soal-display">Soal 1/10</span>
+        <span id="timer">00:00</span>
       </div>
-      <div class="stars-display" id="stars-display">
-        ☆☆☆☆
-      </div>
-    </div>
+    </header>
 
-    <!-- Main Game Area -->
-    <div class="game-area">
-      <!-- Soal Display -->
+    <main class="game-area">
       <div class="soal-display">
         <h3>Temukan nilai x:</h3>
-        <div class="equation" id="equation-display">x + 5 = 12</div>
+        <div class="equation" id="equation-display">...</div>
       </div>
 
-      <!-- Timbangan SVG -->
+      <div class="operations-panel">
+        <div class="op-buttons">
+          <button class="op-btn active" data-op="+">+</button>
+          <button class="op-btn" data-op="-">&#x2212;</button>
+          <button class="op-btn" data-op="&#xD7;">&#xD7;</button>
+          <button class="op-btn" data-op="&#xF7;">&#xF7;</button>
+        </div>
+        <div class="op-row">
+          <div class="value-stepper">
+            <button id="value-down" class="stepper-btn">&#x25BC;</button>
+            <span id="value-display">1</span>
+            <button id="value-up" class="stepper-btn">&#x25B2;</button>
+            <button id="value-type" class="value-type-toggle">angka</button>
+          </div>
+          <button id="apply-btn" class="apply-btn">Terapkan</button>
+        </div>
+        <div class="control-buttons">
+          <button id="refresh-btn" class="ctrl-btn">&#x1F504; Refresh Soal</button>
+          <button id="hint-btn" class="ctrl-btn">&#x1F4A1; Hint</button>
+        </div>
+      </div>
+
       <div class="timbangan-container">
-        <svg id="timbangan-svg" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg">
-          <!-- Pivot -->
-          <line x1="400" y1="200" x2="400" y2="350" stroke="#8b4513" stroke-width="8"/>
-          <circle cx="400" cy="350" r="15" fill="#8b4513"/>
-          
-          <!-- Beam -->
-          <line id="beam" x1="150" y1="200" x2="650" y2="200" stroke="#cd853f" stroke-width="12"/>
-          <circle cx="400" cy="200" r="20" fill="#cd853f" stroke="#8b4513" stroke-width="3"/>
-          
-          <!-- Left Plate -->
+        <svg id="timbangan-svg" viewBox="0 0 400 220" xmlns="http://www.w3.org/2000/svg">
+          <path d="M180 150 L220 150 L250 200 L150 200 Z" fill="#8b4513"/>
+          <rect x="120" y="198" width="160" height="14" rx="5" fill="#6b3410"/>
+
+          <g id="beam">
+            <rect x="95" y="145" width="210" height="10" rx="5" fill="#cd853f"/>
+            <line x1="200" y1="150" x2="200" y2="52" stroke="#16a34a" stroke-width="5"/>
+            <path d="M200 34 L190 56 L210 56 Z" fill="#16a34a"/>
+          </g>
+          <circle cx="200" cy="150" r="11" fill="#cd853f" stroke="#8b4513" stroke-width="3"/>
+
           <g id="left-plate">
-            <line x1="250" y1="200" x2="250" y2="250" stroke="#666" stroke-width="3"/>
-            <ellipse cx="250" cy="260" rx="80" ry="15" fill="#ddd" stroke="#999" stroke-width="2"/>
-            <text id="left-text" x="250" y="270" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">2x + 5</text>
+            <rect x="96" y="115" width="8" height="32" fill="#777"/>
+            <path d="M10 105 L190 105 L170 118 L30 118 Z" fill="#d1d5db" stroke="#6b7280" stroke-width="2"/>
+            <text id="left-text" x="100" y="96" text-anchor="middle" font-size="19" font-weight="bold" fill="#333"></text>
           </g>
-          
-          <!-- Right Plate -->
+
           <g id="right-plate">
-            <line x1="550" y1="200" x2="550" y2="250" stroke="#666" stroke-width="3"/>
-            <ellipse cx="550" cy="260" rx="80" ry="15" fill="#ddd" stroke="#999" stroke-width="2"/>
-            <text id="right-text" x="550" y="270" text-anchor="middle" font-size="24" font-weight="bold" fill="#333">13</text>
+            <rect x="296" y="115" width="8" height="32" fill="#777"/>
+            <path d="M210 105 L390 105 L370 118 L230 118 Z" fill="#d1d5db" stroke="#6b7280" stroke-width="2"/>
+            <text id="right-text" x="300" y="96" text-anchor="middle" font-size="19" font-weight="bold" fill="#333"></text>
           </g>
-          
-          <!-- Balance Text -->
-          <text id="balance-text" x="400" y="380" text-anchor="middle" font-size="18" font-weight="bold" fill="#16a34a">SEIMBANG</text>
+
+          <text id="balance-text" x="200" y="20" text-anchor="middle" font-size="13" font-weight="bold" fill="#16a34a">SEIMBANG</text>
         </svg>
       </div>
 
-      <!-- Operations Panel -->
-      <div class="operations-panel">
-        <div class="op-title">Operasi pada Kedua Ruas:</div>
-        <div class="op-row">
-          <div class="op-buttons">
-            <button class="op-btn active" data-op="+">➕</button>
-            <button class="op-btn" data-op="-">➖</button>
-            <button class="op-btn" data-op="×">✖️</button>
-            <button class="op-btn" data-op="÷">➗</button>
-          </div>
-          
-          <div class="value-stepper">
-            <button id="value-up" class="stepper-btn">▲</button>
-            <span id="value-display">1</span>
-            <button id="value-down" class="stepper-btn">▼</button>
-            <span id="value-type" class="value-type-toggle">angka</span>
-          </div>
-          
-          <button id="apply-btn" class="apply-btn">Terapkan</button>
-        </div>
-      </div>
-
-      <!-- History Panel -->
       <div class="history-panel">
         <div class="history-header">
           <h4>Riwayat Langkah:</h4>
-          <button id="undo-btn" class="undo-btn">↶ Undo</button>
+          <button id="undo-btn" class="undo-btn">&#x21B6; Undo</button>
         </div>
-        <div id="history-list" class="history-list">
-          <div class="history-item">1. Mulai: <code>2x + 5 = 13</code></div>
-        </div>
+        <div id="history-list" class="history-list"></div>
       </div>
+    </main>
 
-      <!-- Control Buttons -->
-      <div class="control-buttons">
-        <button id="refresh-btn" class="ctrl-btn">🔄 Refresh Soal</button>
-        <button id="hint-btn" class="ctrl-btn">💡 Hint</button>
-      </div>
-      
-      <!-- Exit Button -->
-      <div class="exit-container">
-        <button id="exit-btn" class="exit-btn">🚪 Keluar ke Game Hub</button>
-      </div>
-    </div>
+    <footer class="exit-container">
+      <button id="exit-btn" class="exit-btn">&#x1F6AA; Keluar</button>
+    </footer>
 
-    <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <!-- Modal Result -->
     <div id="result-modal" class="modal">
       <div class="modal-content">
-        <div id="result-icon" class="result-icon">😊</div>
-        <div id="result-stars" class="result-stars">⭐⭐⭐⭐</div>
-        <button id="next-btn" class="modal-btn">Lanjut →</button>
+        <div id="result-icon" class="result-icon">&#x1F60A;</div>
+        <div id="result-stars" class="result-stars">&#x2B50;&#x2B50;&#x2B50;&#x2B50;</div>
+        <button id="next-btn" class="modal-btn">Lanjut &#x2192;</button>
       </div>
     </div>
   </div>
 
-  <!-- Scripts -->
   <script src="generator.js"></script>
   <script src="timbangan.js"></script>
   <script src="game.js"></script>

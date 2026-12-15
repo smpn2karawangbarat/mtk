@@ -24,7 +24,7 @@ function updateTimbangan(state) {
   const tilt = Math.max(-10, Math.min(10, diff * 1.5)); // Max tilt ±10 degrees
   
   beam.style.transform = `rotate(${tilt}deg)`;
-  beam.style.transformOrigin = '400px 200px';
+  beam.style.transformOrigin = '200px 150px';
   
   // Update balance text & arrow
   if (Math.abs(diff) < 0.001) {
@@ -90,8 +90,8 @@ function animateCelebration() {
   for (let i = 0; i < 30; i++) {
     const confetti = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     confetti.setAttribute('r', Math.random() * 5 + 3);
-    confetti.setAttribute('cx', 200 + Math.random() * 400);
-    confetti.setAttribute('cy', '100');
+    confetti.setAttribute('cx', 80 + Math.random() * 240);
+    confetti.setAttribute('cy', '40');
     confetti.setAttribute('fill', ['#ec4899', '#fbbf24', '#3b82f6', '#10b981', '#8b5cf6'][Math.floor(Math.random() * 5)]);
     
     svg.appendChild(confetti);
@@ -99,7 +99,7 @@ function animateCelebration() {
     // Animate
     const duration = 1000 + Math.random() * 500;
     const endX = Number(confetti.getAttribute('cx')) + (Math.random() - 0.5) * 150;
-    const endY = 350 + Math.random() * 50;
+    const endY = 180 + Math.random() * 30;
     
     confetti.style.transition = `all ${duration}ms ease-out`;
     confetti.style.opacity = '0';

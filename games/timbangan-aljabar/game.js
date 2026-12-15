@@ -53,6 +53,9 @@ function init() {
   // Setup anti-cheat
   setupAntiCheat();
   
+  // Timer cukup dibuat sekali
+  updateTimer();
+  
   // Load progress dari server, lalu start soal
   loadProgressAndStart();
 }
@@ -200,7 +203,7 @@ function updateValueDisplay() {
 }
 
 // Start soal
-function startSoal() {
+function startSoal(isRefresh) {
   // Generate soal dengan seed unik (level + soalKe akan dikombinasi dengan timestamp di generator)
   gameState.currentSoal = generateSoal(gameState.level, gameState.soalKe);
   gameState.currentState = {
@@ -217,12 +220,12 @@ function startSoal() {
   gameState.stepCount = 0;
   gameState.startTime = Date.now();
   gameState.hintUsed = 0;
-  gameState.refreshCount = 0;
+  // Kuota refresh hanya direset saat pindah soal
+  if (!isRefresh) gameState.refreshCount = 0;
   gameState.violations = [];
   
   // Update UI
   updateUI();
-  updateTimer();
 }
 
 // Update UI
@@ -290,7 +293,8 @@ function applyOperationHandler() {
   
   if (canMerge) {
     // Merge step
-    lastHistory.value += (op === '+' || op === '×') ? value : -value;
+    lastHistory.value = (op === '+' || op === '-') ? lastHistory.value + value : lastHistory.value * value;
+    lastHistory.state = JSON.parse(JSON.stringify(newState));
     lastHistory.description = formatStepDescription(op, lastHistory.value, isX, newState);
   } else {
     // New step
@@ -311,7 +315,7 @@ function applyOperationHandler() {
   
   // Check if solved
   if (isSolved(newState)) {
-    setTimeout(checkAnswer, 500);
+    checkAnswer();
   }
 }
 
@@ -349,7 +353,7 @@ function refreshSoal() {
   gameState.refreshCount++;
   showToast(`Refresh digunakan. Sisa ${gameState.maxRefresh - gameState.refreshCount}×`);
   
-  startSoal();
+  startSoal(true);
   playSound(659, 150);
 }
 
@@ -377,8 +381,11 @@ function showHint() {
 async function tundaSoal() {
   if (!confirm('Simpan progres dan kembali ke pilihan level?')) return;
   
-  // Log progress dengan status TUNDA
-  await logActivity('TUNDA', 0);
+  // Log progress dengan status TUNDA; tetap di arena jika gagal
+  if (!(await logActivity('TUNDA', 0))) {
+    showToast('Gagal menyimpan progres. Coba lagi.');
+    return;
+  }
   
   // Kembali ke level selection (sesi login tetap aktif)
   window.location.href = 'level-select.html';
@@ -419,11 +426,11 @@ async function checkAnswer() {
     }
   }
   
-  // Log activity
-  await logActivity(benar ? 'BENAR' : 'SALAH', bintang);
-  
-  // Show result modal
+  // Popup tampil dulu, pencatatan berjalan di belakang
   showResultModal(benar, bintang, durasi, optimal);
+  logActivity(benar ? 'BENAR' : 'SALAH', bintang).then(ok => {
+    if (!ok) showToast('Nilai belum tersimpan. Periksa koneksi.');
+  });
   
   if (benar) {
     animateCelebration();
@@ -438,7 +445,7 @@ async function logActivity(status, bintang) {
   const durasi = Math.floor((Date.now() - gameState.startTime) / 1000);
   
   try {
-    await fetch(API_URL, {
+    const response = await fetch(API_URL, {
       method: 'POST',
       body: JSON.stringify({
         action: 'log_game_activity',
@@ -459,8 +466,11 @@ async function logActivity(status, bintang) {
         log_pelanggaran: gameState.violations.join(', ')
       })
     });
+    const data = await response.json();
+    return data.ok === true;
   } catch (err) {
     console.error('Error logging activity:', err);
+    return false;
   }
 }
 

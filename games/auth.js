@@ -53,6 +53,9 @@ const autocompleteList = document.getElementById('autocomplete-list');
 namaInput.addEventListener('input', function(e) {
   const query = e.target.value.trim().toUpperCase();
   autocompleteList.innerHTML = '';
+  // Nama diubah -> pilihan sebelumnya tidak berlaku
+  selectedNIPD = '';
+  document.getElementById('nipd').value = '';
   
   if (query.length < 3) {
     autocompleteList.classList.remove('show');

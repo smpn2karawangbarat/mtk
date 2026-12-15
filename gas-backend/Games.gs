@@ -185,7 +185,8 @@ function getGameProgress_(token, gameId) {
   
   // Scan semua data untuk siswa ini
   for (var i = 1; i < data.length; i++) {
-    if (data[i][2] === session.nipd && data[i][5] === gameId) {
+    // NIPD di Sheet bisa bertipe angka, di sesi bertipe teks
+    if (String(data[i][2]).trim() === String(session.nipd).trim() && data[i][5] === gameId) {
       var level = Number(data[i][6]) || 1;
       var soalKe = Number(data[i][7]) || 1;
       var status = String(data[i][15] || '').trim().toUpperCase();
