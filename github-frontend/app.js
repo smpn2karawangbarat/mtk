@@ -342,14 +342,32 @@ function tampilSertifikat(data) {
   var box = $('d-bagian');
   box.innerHTML = '';
   
-  // Wrapper dengan scroll horizontal untuk A4
-  var wrapper = h('div', { style: 'width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch' });
+  // Wrapper dengan auto-scale untuk fit layar HP
+  var wrapper = h('div', { 
+    id: 'cert-wrapper',
+    style: 'width:100%;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding:10px 0'
+  });
   
   // Container sertifikat dengan proporsi A4 (794px x 1123px untuk A4 Portrait)
   var sertifikat = h('div', { 
     id: 'sertifikat-container',
-    style: 'width:794px;min-height:1050px;margin:0 auto;background:#fffef5;padding:24px;border:3px solid #16a34a;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)'
+    style: 'width:794px;min-height:1050px;background:#fffef5;padding:24px;border:3px solid #16a34a;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);transform-origin:top center'
   });
+  
+  // Auto-scale untuk layar kecil
+  setTimeout(function() {
+    var container = $('sertifikat-container');
+    var wrapperEl = $('cert-wrapper');
+    if (container && wrapperEl) {
+      var screenWidth = wrapperEl.offsetWidth - 20; // Minus padding
+      var certWidth = 794;
+      if (screenWidth < certWidth) {
+        var scale = screenWidth / certWidth;
+        container.style.transform = 'scale(' + scale + ')';
+        container.style.marginBottom = ((container.offsetHeight * scale) - container.offsetHeight) + 'px';
+      }
+    }
+  }, 100);
   
   // Inner border (emas tipis)
   var innerBorder = h('div', { 
@@ -422,7 +440,7 @@ function tampilSertifikat(data) {
     class: 'no-print',
     style: 'text-align:center;padding:12px;color:#667085;font-size:0.9rem;margin-top:12px'
   });
-  zoomInfo.textContent = '💡 Tip: Gunakan pinch-zoom untuk memperbesar sertifikat di layar HP';
+  zoomInfo.textContent = '💡 Tip: Sertifikat otomatis menyesuaikan layar. Gunakan pinch-zoom untuk memperbesar detail.';
   box.appendChild(zoomInfo);
   
   // Tombol aksi (tidak ikut print)
@@ -783,6 +801,14 @@ function tampilBahas(skor) {
   $('p-skor').textContent = 'Skor Bagian: ' + S.skor;
   $('p-bar').style.width = ((S.ridx + 1) / n * 100) + '%';
   var box = $('p-isi'); box.innerHTML = '';
+  
+  // Banner info pembahasan nonaktif (hanya tampil di soal pertama)
+  if (!pembahasanAktif && S.ridx === 0) {
+    var infoBanner = h('div', { class: 'card', style: 'background:#f0f9ff;border:1px solid #60a5fa;padding:12px 14px;margin-bottom:16px' });
+    infoBanner.appendChild(h('div', { text: 'ℹ️ Mode Review Jawaban: Kunci & pembahasan sedang dinonaktifkan sementara oleh guru.', style: 'color:#1e40af;font-size:0.9rem' }));
+    box.appendChild(infoBanner);
+  }
+  
   if (q.kisi) { var ki = h('div', { class: 'kisi' }); ki.appendChild(h('b', { text: 'Kisi-kisi: ' })); ki.appendChild(document.createTextNode(q.kisi)); box.appendChild(ki); }
   var tq = h('div', { class: 'mb', text: q.pertanyaan }); box.appendChild(tq); math(tq);
   if (q.gambar) box.appendChild(h('img', { class: 'soalimg', src: imgUrl(q.gambar), alt: 'Gambar soal' }));
@@ -790,34 +816,53 @@ function tampilBahas(skor) {
   var hs = r.hasil;
   
   if (!pembahasanAktif) {
-    // Mode pembahasan nonaktif: hanya tampilkan jawaban siswa tanpa kunci
-    var infoBox = h('div', { class: 'card', style: 'background:#fef3c7;border:2px solid #f59e0b;padding:16px;margin:12px 0' });
-    infoBox.appendChild(h('div', { text: '⚠️ Pembahasan & Kunci Jawaban Dinonaktifkan Sementara', style: 'font-weight:700;color:#b45309;margin-bottom:8px' }));
-    infoBox.appendChild(h('div', { text: 'Guru telah menonaktifkan tampilan kunci jawaban dan pembahasan. Anda hanya dapat melihat jawaban yang sudah Anda kirimkan.', style: 'color:#92400e;line-height:1.5' }));
-    box.appendChild(infoBox);
+    // Mode pembahasan nonaktif: tampilkan jawaban siswa dengan badge & highlight
     
-    // Tampilkan jawaban siswa saja
     if (q.tipe === 'CHECKBOX') {
       var jw = hs.jawab || [];
+      var badgeJwb = h('div', { style: 'margin:8px 0 12px;padding:8px 12px;background:#dbeafe;border-radius:6px;display:inline-block' });
+      badgeJwb.appendChild(h('b', { text: 'Jawaban Kamu: ', style: 'color:#1e40af' }));
+      badgeJwb.appendChild(h('span', { text: jw.length ? jw.join(', ') : '(tidak ada)', style: 'color:#1e40af' }));
+      box.appendChild(badgeJwb);
+      
       q.opsi.forEach(function (o) {
         var inJ = jw.indexOf(o.k) >= 0;
-        var t = h('div', { class: 'opsi' + (inJ ? ' selected' : ''), text: o.k + '. ' + o.t + (inJ ? '   (dipilih)' : '') });
+        var t = h('div', { class: 'opsi' + (inJ ? ' selected' : ''), text: (inJ ? '✓ ' : '○ ') + o.k + '. ' + o.t });
         box.appendChild(t); math(t);
       });
     } else if (q.tipe === 'BENAR_SALAH') {
+      var jwbList = [];
       (hs.pernyataan || []).forEach(function (p) {
-        var t = h('div', { class: 'opsi', text: p.t + ' | Jawabanmu: ' + (p.jawab === '' ? '(kosong)' : (p.jawab === 'B' ? 'Benar' : 'Salah')) });
+        jwbList.push(p.jawab || '(kosong)');
+      });
+      var badgeJwb = h('div', { style: 'margin:8px 0 12px;padding:8px 12px;background:#dbeafe;border-radius:6px;display:inline-block' });
+      badgeJwb.appendChild(h('b', { text: 'Jawaban Kamu: ', style: 'color:#1e40af' }));
+      badgeJwb.appendChild(h('span', { text: jwbList.join(', '), style: 'color:#1e40af' }));
+      box.appendChild(badgeJwb);
+      
+      (hs.pernyataan || []).forEach(function (p) {
+        var t = h('div', { class: 'opsi' + (p.jawab !== '' ? ' selected' : ''), text: '• ' + p.t + ' → ' + (p.jawab === '' ? '(kosong)' : (p.jawab === 'B' ? 'Benar' : 'Salah')) });
         box.appendChild(t); math(t);
       });
     } else if (q.tipe === 'URAIAN') {
       (hs.langkah || []).forEach(function (l) {
-        var t = h('div', { class: 'opsi', text: l.label + ' | Jawabanmu: ' + (l.jawab === '' ? '(kosong)' : l.jawab) });
-        box.appendChild(t); math(t);
+        var langkahBox = h('div', { class: 'langkah' });
+        langkahBox.appendChild(h('label', { text: l.label }));
+        var jwbBox = h('div', { style: 'padding:10px 12px;background:#dbeafe;border:1px solid #60a5fa;border-radius:6px;min-height:40px;color:#1e40af' });
+        jwbBox.textContent = l.jawab === '' ? '(kosong)' : l.jawab;
+        langkahBox.appendChild(jwbBox);
+        box.appendChild(langkahBox); math(jwbBox);
       });
     } else {
+      // PG biasa
+      var badgeJwb = h('div', { style: 'margin:8px 0 12px;padding:8px 12px;background:#dbeafe;border-radius:6px;display:inline-block' });
+      badgeJwb.appendChild(h('b', { text: 'Jawaban Kamu: ', style: 'color:#1e40af' }));
+      badgeJwb.appendChild(h('span', { text: hs.jawab || '(kosong)', style: 'color:#1e40af;font-size:1.1rem;font-weight:700' }));
+      box.appendChild(badgeJwb);
+      
       q.opsi.forEach(function (o) {
         var cls = 'opsi' + (o.k === hs.jawab ? ' selected' : '');
-        var t = h('div', { class: cls, text: o.k + '. ' + o.t + (o.k === hs.jawab ? '   (jawabanmu)' : '') });
+        var t = h('div', { class: cls, text: (o.k === hs.jawab ? '● ' : '○ ') + o.k + '. ' + o.t });
         box.appendChild(t); math(t);
       });
     }
