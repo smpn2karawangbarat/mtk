@@ -1,0 +1,153 @@
+function tampilSertifikat(data) {
+  show('v-dash');
+  var box = $('d-bagian');
+  box.innerHTML = '';
+  
+  // Hitung scale berdasarkan lebar viewport
+  var calcScale = function() {
+    var viewportWidth = Math.min(window.innerWidth, box.offsetWidth || window.innerWidth);
+    return Math.min(1, (viewportWidth - 24) / 794);
+  };
+  
+  var scale = calcScale();
+  
+  // Wrapper luar dengan ukuran persis hasil skala
+  var wrapper = h('div', { 
+    id: 'cert-wrapper',
+    style: 'width:' + Math.floor(794 * scale) + 'px;height:' + Math.floor(1123 * scale) + 'px;margin:0 auto;overflow:hidden;position:relative'
+  });
+  
+  // Container sertifikat A4 FIXED di dalam wrapper
+  var sertifikat = h('div', { 
+    id: 'sertifikat-card',
+    style: 'width:794px;height:1123px;box-sizing:border-box;background:#fffef5;padding:24px;border:3px solid #16a34a;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);position:absolute;top:0;left:0;transform:scale(' + scale + ');transform-origin:top left'
+  });
+  
+  // Update scale on resize
+  var updateScale = function() {
+    var newScale = calcScale();
+    if (Math.abs(newScale - scale) > 0.01) {
+      scale = newScale;
+      var wrapperEl = $('cert-wrapper');
+      var cardEl = $('sertifikat-card');
+      if (wrapperEl && cardEl) {
+        wrapperEl.style.width = Math.floor(794 * scale) + 'px';
+        wrapperEl.style.height = Math.floor(1123 * scale) + 'px';
+        cardEl.style.transform = 'scale(' + scale + ')';
+      }
+    }
+  };
+  window.addEventListener('resize', updateScale);
+  
+  // Inner border (emas tipis)
+  var innerBorder = h('div', { 
+    style: 'border:2px solid #ca8a04;padding:32px 28px;border-radius:6px;background:#fff;height:100%;box-sizing:border-box;display:flex;flex-direction:column'
+  });
+  
+  // Emblem medali SVG minimalis
+  var header = h('div', { style: 'text-align:center;margin-bottom:20px' });
+  
+  var emblem = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  emblem.setAttribute('width', '70');
+  emblem.setAttribute('height', '70');
+  emblem.setAttribute('viewBox', '0 0 80 80');
+  emblem.setAttribute('style', 'margin:0 auto 12px;display:block');
+  emblem.innerHTML = 
+    '<circle cx="40" cy="40" r="36" fill="none" stroke="#ca8a04" stroke-width="3"/>' +
+    '<circle cx="40" cy="40" r="30" fill="#16a34a"/>' +
+    '<text x="40" y="52" font-size="28" fill="#fff" font-weight="bold" text-anchor="middle">π</text>';
+  header.appendChild(emblem);
+  
+  header.appendChild(h('h1', { text: 'Sertifikat Penghargaan', style: 'color:#166534;margin:0 0 6px 0;font-size:1.8rem;font-weight:700;letter-spacing:-0.5px' }));
+  header.appendChild(h('p', { text: 'Diberikan sebagai apresiasi atas penyelesaian ' + data.penilaian.nama, style: 'color:#65a30d;margin:0;font-size:0.9rem' }));
+  innerBorder.appendChild(header);
+  
+  // Nama siswa
+  var namaSiswa = h('div', { style: 'text-align:center;margin:18px 0;padding:14px 16px;border-bottom:2px solid #d4d4d8' });
+  namaSiswa.appendChild(h('h2', { text: data.siswa.nama, style: 'color:#1c2433;margin:0 0 5px 0;font-size:1.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px' }));
+  namaSiswa.appendChild(h('p', { text: 'Kelas ' + data.siswa.kelas + ' • SMPN 2 Karawang Barat', style: 'color:#667085;margin:0;font-size:0.95rem;font-weight:500' }));
+  innerBorder.appendChild(namaSiswa);
+  
+  // Materi
+  var materiBox = h('div', { style: 'margin:16px 0;padding:12px 14px;background:#f9fafb;border-left:4px solid #16a34a;border-radius:4px' });
+  materiBox.appendChild(h('div', { text: 'Materi: ' + data.penilaian.materi, style: 'color:#374151;font-size:0.85rem;line-height:1.4' }));
+  innerBorder.appendChild(materiBox);
+  
+  // Rincian Nilai Per Bagian - 1 BARIS × 4 KOLOM (COMPACT)
+  var nilaiBox = h('div', { style: 'margin:18px 0' });
+  nilaiBox.appendChild(h('h3', { text: 'Rincian Nilai:', style: 'color:#166534;margin:0 0 10px 0;font-size:0.9rem;font-weight:600;text-align:center' }));
+  
+  var gridCols = data.hasil.bagian.length <= 4 ? 'repeat(4,1fr)' : 'repeat(2,1fr)';
+  var bagianGrid = h('div', { style: 'display:grid;grid-template-columns:' + gridCols + ';gap:8px' });
+  data.hasil.bagian.forEach(function (b) {
+    var bagianCard = h('div', { style: 'background:#f0fdf4;border:1.5px solid #16a34a;border-radius:6px;padding:10px 8px;text-align:center' });
+    bagianCard.appendChild(h('div', { text: 'Bagian ' + b.bagian, style: 'font-weight:600;color:#166534;font-size:0.75rem;margin-bottom:4px' }));
+    var skorFormatted = typeof b.skor === 'number' ? b.skor.toFixed(2) : '0.00';
+    bagianCard.appendChild(h('div', { text: skorFormatted, style: 'font-size:1.2rem;font-weight:800;color:#15803d' }));
+    bagianGrid.appendChild(bagianCard);
+  });
+  nilaiBox.appendChild(bagianGrid);
+  innerBorder.appendChild(nilaiBox);
+  
+  // Skor Akhir & Predikat
+  var hasilAkhir = h('div', { style: 'margin:18px 0;padding:14px 16px;background:#fefce8;border-radius:8px;border:2px solid #ca8a04;text-align:center' });
+  var nilaiFormatted = typeof data.hasil.nilai_akhir === 'number' ? data.hasil.nilai_akhir.toFixed(2) : '0.00';
+  hasilAkhir.appendChild(h('div', { text: 'Skor Akhir: ' + nilaiFormatted + '/100', style: 'font-size:1.6rem;font-weight:800;color:#b45309;margin-bottom:5px' }));
+  hasilAkhir.appendChild(h('div', { text: 'Predikat: ' + data.hasil.predikat, style: 'font-size:1rem;font-weight:600;color:#78350f' }));
+  innerBorder.appendChild(hasilAkhir);
+  
+  // Kalimat Motivasi (italic, hangat, rata tengah)
+  if (data.hasil.motivasi) {
+    var motivasiBox = h('div', { style: 'margin:16px 0;padding:12px 14px;text-align:center' });
+    motivasiBox.appendChild(h('p', { text: data.hasil.motivasi, style: 'color:#065f46;font-size:0.85rem;line-height:1.5;font-style:italic;margin:0' }));
+    innerBorder.appendChild(motivasiBox);
+  }
+  
+  // Footer (flex-grow untuk push ke bawah)
+  var footer = h('div', { style: 'text-align:center;margin-top:auto;padding-top:14px;border-top:1px solid #e5e7eb' });
+  footer.appendChild(h('p', { text: 'Tanggal: ' + data.hasil.tanggal_selesai, style: 'color:#667085;margin:0 0 6px 0;font-size:0.8rem' }));
+  footer.appendChild(h('p', { text: 'SMPN 2 Karawang Barat • Terverifikasi Sistem', style: 'color:#9ca3af;margin:0;font-size:0.7rem;font-weight:500' }));
+  innerBorder.appendChild(footer);
+  
+  sertifikat.appendChild(innerBorder);
+  wrapper.appendChild(sertifikat);
+  box.appendChild(wrapper);
+  
+  // Info zoom untuk HP
+  var zoomInfo = h('div', { 
+    class: 'no-print',
+    style: 'text-align:center;padding:12px;color:#667085;font-size:0.9rem;margin-top:12px'
+  });
+  zoomInfo.textContent = '💡 Tip: Sertifikat otomatis menyesuaikan layar. Gunakan pinch-zoom untuk memperbesar detail.';
+  box.appendChild(zoomInfo);
+  
+  // Tombol aksi
+  var btnContainer = h('div', { 
+    class: 'no-print',
+    style: 'max-width:800px;margin:20px auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px'
+  });
+  
+  var btnCetak = h('button', { 
+    class: 'pri', 
+    text: '🖨️ Cetak / Simpan Sertifikat',
+    style: 'background:#16a34a;padding:16px',
+    onclick: function () { window.print(); }
+  });
+  
+  var btnKembali = h('button', { 
+    text: '← Kembali ke Hasil',
+    style: 'padding:16px',
+    onclick: function () { muatDash(); }
+  });
+  
+  var btnMenu = h('button', { 
+    text: '🏠 Menu Utama',
+    style: 'padding:16px',
+    onclick: function () { show('v-nama'); }
+  });
+  
+  btnContainer.appendChild(btnCetak);
+  btnContainer.appendChild(btnKembali);
+  btnContainer.appendChild(btnMenu);
+  box.appendChild(btnContainer);
+}

@@ -53,6 +53,7 @@ function route_(r) {
   if (a === 'siswa_list') return siswaList_(r.kelas);
   if (a === 'siswa_info') return siswaInfo_(r.nipd, r.kode);
   if (a === 'login_siswa') return loginSiswa_(r.nipd, r.pin);
+  if (a === 'cek_status_lock') return cekStatusLock_(r.nipd, r.kode, r.bagian);
   if (a === 'mulai') return mulai_(r);
   if (a === 'heartbeat') return heartbeat_(r);
   if (a === 'kirim') return kirim_(r);
@@ -605,6 +606,74 @@ function mon_(s, kode, bagian, soalKe, status, logPelanggaran) {
 }
 
 // ---------- Alur siswa ----------
+// ---------- Cek Status Lock (sebelum tampilkan modal PIN) ----------
+function cekStatusLock_(nipd, kode, bagian) {
+  var pen = penilaian_(kode), bag = Number(bagian);
+  var nb = Number(pen.Jumlah_Bagian) || 4;
+  if (!(bag >= 1 && bag <= nb)) throw new Error('Bagian tidak valid.');
+  
+  var hs = hasilSiswa_(nipd, kode);
+  
+  // Cek status terkunci
+  if (hs[bag] && hs[bag].data[11] === 'Terkunci') {
+    var detail = JSON.parse(hs[bag].data[9] || '{}');
+    var pelanggaran = detail.log_pelanggaran || [];
+    var unlockCount = detail.unlock_count || 0;
+    
+    // Cek auto unlock
+    var cfg = cfg_();
+    var lockCfg = cfg.lock_config || {};
+    var canAutoUnlock = false;
+    var sisaMenit = 0;
+    
+    if (lockCfg.auto_unlock_enabled && unlockCount < 3) {
+      var lastLock = pelanggaran[pelanggaran.length - 1];
+      if (lastLock && lastLock.waktu) {
+        var waktuLock = new Date(lastLock.waktu);
+        var sekarang = new Date();
+        var selisihMenit = Math.floor((sekarang - waktuLock) / 60000);
+        var waktuAutoUnlock = Number(lockCfg.waktu_auto_unlock) || 5;
+        
+        if (selisihMenit >= waktuAutoUnlock) {
+          // Auto unlock
+          canAutoUnlock = true;
+          kunci_(function () {
+            var h = hasilSiswa_(nipd, kode)[bag];
+            if (h && h.data[11] === 'Terkunci') {
+              var v = h.data.slice();
+              v[11] = 'Berjalan';
+              hasilTulis_(h.row, v);
+            }
+          });
+        } else {
+          sisaMenit = waktuAutoUnlock - selisihMenit;
+        }
+      }
+    }
+    
+    if (!canAutoUnlock) {
+      var pesan = 'Kamu sedang dikunci, tidak bisa lanjut. ';
+      if (lockCfg.auto_unlock_enabled && unlockCount < 3) {
+        pesan += 'Silakan tunggu ' + sisaMenit + ' menit atau lapor guru.';
+      } else {
+        pesan += 'Hubungi guru untuk membuka kunci.';
+      }
+      
+      return {
+        ok: true,
+        terkunci: true,
+        pesan: pesan,
+        jumlah_pelanggaran: pelanggaran.length,
+        unlock_count: unlockCount,
+        sisa_menit: sisaMenit,
+        auto_unlock_enabled: lockCfg.auto_unlock_enabled && unlockCount < 3
+      };
+    }
+  }
+  
+  return { ok: true, terkunci: false };
+}
+
 function mulai_(r) {
   var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
   var nb = Number(pen.Jumlah_Bagian) || 4;

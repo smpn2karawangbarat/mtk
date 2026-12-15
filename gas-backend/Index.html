@@ -695,10 +695,56 @@ function tampilSertifikat(data) {
 // ========== PIN Ujian ==========
 function mintaPin(bag) {
   S.bag = bag;
-  $('pin-j').textContent = 'Verifikasi PIN - Bagian ' + bag;
-  $('pin').value = ''; $('pin-err').textContent = '';
-  $('m-pin').classList.add('on');
-  $('pin').focus();
+  
+  // Cek status lock terlebih dahulu sebelum tampilkan modal PIN
+  $('d-bagian').style.opacity = '0.5';
+  api({ action: 'cek_status_lock', nipd: S.siswa.nipd, kode: S.kode, bagian: bag })
+    .then(function (d) {
+      if (d.terkunci) {
+        // Tampilkan modal peringatan terkunci (bukan modal PIN)
+        tampilModalTerkunci(d);
+      } else {
+        // Tidak terkunci, tampilkan modal PIN
+        $('pin-j').textContent = 'Verifikasi PIN - Bagian ' + bag;
+        $('pin').value = '';
+        $('pin-err').textContent = '';
+        $('m-pin').classList.add('on');
+        $('pin').focus();
+      }
+    })
+    .catch(function (e) {
+      Toast.error('Gagal memeriksa status: ' + e.message);
+    })
+    .then(function () {
+      $('d-bagian').style.opacity = '1';
+    });
+}
+
+function tampilModalTerkunci(data) {
+  var title = '🔒 Ujian Terkunci';
+  var message = data.pesan || 'Kamu sedang dikunci, tidak bisa lanjut. Hubungi guru.';
+  var detailInfo = '';
+  
+  if (data.jumlah_pelanggaran) {
+    detailInfo += '\n\nJumlah pelanggaran: ' + data.jumlah_pelanggaran + '×';
+  }
+  if (data.unlock_count) {
+    detailInfo += '\nKe-' + data.unlock_count + '× dibuka manual oleh guru.';
+  }
+  if (data.auto_unlock_enabled && data.sisa_menit > 0) {
+    detailInfo += '\n\nAuto-unlock dalam ' + data.sisa_menit + ' menit.';
+  }
+  
+  showConfirm(title, message + detailInfo, {
+    okText: 'Mengerti',
+    cancelText: 'Refresh Status',
+    okDanger: false
+  }).then(function (ok) {
+    if (!ok) {
+      // Klik "Refresh Status" - reload dashboard
+      muatDash();
+    }
+  });
 }
 
 function kirimPin() {
