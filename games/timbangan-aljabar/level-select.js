@@ -84,18 +84,21 @@ function updateLevelCards() {
     starsCount.textContent = `${bintang}/40 ⭐`;
     starsFill.style.width = `${percentage}%`;
     
-    // Determine if level is unlocked
-    let isUnlocked = false;
+    // Sebelum semua tamat: hanya level pertama yang belum 10/10 yang terbuka
+    const isDone = gameProgress.level_selesai[levelIdx];
+    const activeIdx = gameProgress.level_selesai.indexOf(false);
+    const isUnlocked = allLevelsCompleted || levelIdx === activeIdx;
+    const isDoneLocked = isDone && !allLevelsCompleted;
     
-    if (allLevelsCompleted) {
-      // Mode bebas: semua level terbuka
-      isUnlocked = true;
-    } else if (level === 1) {
-      // Level 1 selalu terbuka
-      isUnlocked = true;
-    } else {
-      // Level lain: cek apakah level sebelumnya sudah selesai
-      isUnlocked = gameProgress.level_selesai[levelIdx - 1];
+    // Badge untuk level tamat yang dikunci sementara
+    let badge = card.querySelector('.done-badge');
+    if (badge) badge.remove();
+    card.classList.toggle('done', isDoneLocked);
+    if (isDoneLocked) {
+      badge = document.createElement('div');
+      badge.className = 'done-badge';
+      badge.textContent = `\u2705 10/10 Soal Selesai \u2022 ${bintang}/40 \u2B50 (Terbuka kembali setelah semua level selesai)`;
+      card.insertBefore(badge, playBtn);
     }
     
     // Update UI
@@ -103,12 +106,12 @@ function updateLevelCards() {
       card.classList.remove('locked');
       lockIcon.style.display = 'none';
       playBtn.disabled = false;
-      playBtn.textContent = 'Main';
+      playBtn.textContent = allLevelsCompleted ? 'Main Ulang / Perbaiki \u2B50' : 'Main';
     } else {
       card.classList.add('locked');
       lockIcon.style.display = 'block';
       playBtn.disabled = true;
-      playBtn.textContent = 'Terkunci';
+      playBtn.textContent = isDoneLocked ? 'Main' : 'Terkunci';
     }
   }
 }
@@ -121,7 +124,9 @@ function setupEventListeners() {
         const level = parseInt(this.dataset.level);
         startLevel(level);
       } else {
-        showToast('Selesaikan level sebelumnya terlebih dahulu untuk membuka level ini.');
+        showToast(this.classList.contains('done')
+          ? 'Level ini terbuka kembali setelah semua 5 level selesai.'
+          : 'Selesaikan level sebelumnya terlebih dahulu untuk membuka level ini.');
       }
     });
   });

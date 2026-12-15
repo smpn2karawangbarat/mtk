@@ -123,6 +123,23 @@ body {
   min-height: 40px;
 }
 
+/* Level tamat yang dikunci sementara: tetap terbaca */
+.level-card.locked.done {
+  opacity: 0.85;
+  filter: none;
+}
+
+.done-badge {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: #dcfce7;
+  color: #166534;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 /* Stars Progress */
 .level-stars {
   margin-bottom: 20px;
