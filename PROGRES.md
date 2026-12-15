@@ -55,6 +55,8 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
 - **Seed architecture PS_GANJIL_8**: Seed 1 = Asli (tingkat dari analisis butir), Seed 2 = Mudah, Seed 3 = Sedang, Seed 4 = Sulit. Backend memakai weighted random selection berdasarkan Kategori siswa (A/B/C) dan kolom `Tingkat_Kesukaran`.
 - **Kategori siswa**: A = Mahir (preferensi Sulit), B = Menengah (default, preferensi Sedang), C = Dasar (preferensi Mudah, tidak pernah Sulit). Kolom `Kategori` di sheet `Siswa` kosong = default B.
 - **5 Fitur Baru**: Backend 100% selesai (2026-12-14). Frontend 100% selesai (2026-12-14). Siap untuk build GAS frontend, smoke test extension, dan deployment.
+- **Deployment Log**:
+  - **2026-12-15 @15**: Fix rekap admin (status "Menunggu Pembahasan" sekarang muncul jika semua bagian ada nilai tapi belum semua centang pembahasan) + Fitur Sertifikat Hasil (endpoint `sertifikat_hasil`, validasi syarat akses, hitung predikat, UI sertifikat klasik dengan border ganda hijau-emas, 3 tombol aksi: Cetak/Kembali/Menu, `@media print` untuk cetak presisi).
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

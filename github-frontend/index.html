@@ -81,6 +81,12 @@ button.sec:hover{background:#e5e7eb}
 .cmodal h3{margin:0 0 8px;font-size:1.08rem}
 .cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
 .hide{display:none!important}
+@media print{
+  body{background:#fff;padding:0}
+  header,.no-print,button,.ac-bar,.status-badge{display:none!important}
+  #sertifikat-container{max-width:100%!important;margin:0!important;box-shadow:none!important;page-break-inside:avoid}
+  main{max-width:100%;padding:0}
+}
 </style>
 </head>
 <body>

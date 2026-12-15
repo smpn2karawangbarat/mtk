@@ -59,6 +59,7 @@ function route_(r) {
   if (a === 'tunda') return tunda_(r);
   if (a === 'log_pelanggaran') return logPelanggaran_(r);
   if (a === 'selesaiPembahasan' || a === 'selesai_pembahasan') return selesaiPembahasan_(r);
+  if (a === 'sertifikat_hasil') return sertifikatHasil_(r.nipd, r.kode, r.token);
   if (a === 'admin_paket') return adminPaket_(r.token);
   if (a === 'admin_login') return adminLogin_(r.pin);
   if (a === 'guru_bagian') return guruBagian_(r.token, r.bagian, r.kode);
@@ -786,6 +787,88 @@ function unlockSiswa_(token, nipd, kode, bagian) {
   return { ok: true, siswa: hasil };
 }
 
+// ---------- Sertifikat Hasil ----------
+function sertifikatHasil_(nipd, kode, token) {
+  var n = String(nipd), k = String(kode);
+  
+  // Validasi token siswa (opsional, bisa pakai token atau langsung)
+  if (token) {
+    // Token validation jika diperlukan
+  }
+  
+  var s = siswa_(n);
+  var pen = penilaian_(k);
+  var nb = Number(pen.Jumlah_Bagian) || 4;
+  
+  // Ambil data hasil semua bagian
+  var hs = hasilSiswa_(n, k);
+  var bagianData = [];
+  var totalSkor = 0;
+  var semuaSelesai = true;
+  
+  for (var i = 1; i <= nb; i++) {
+    var h = hs[i];
+    if (!h || h.data[11] !== 'Selesai') {
+      semuaSelesai = false;
+      var statusBagian = h ? h.data[11] : 'Belum Dikerjakan';
+      throw new Error('Sertifikat belum bisa diakses. Bagian ' + i + ' belum selesai (Status: ' + statusBagian + '). Pastikan semua bagian sudah dikerjakan dan pembahasan sudah dicentang.');
+    }
+    
+    var skor = h.data[8] === '' ? 0 : Number(h.data[8]);
+    bagianData.push({
+      bagian: i,
+      skor: skor,
+      waktu: h.data[1] // Waktu_Selesai
+    });
+    totalSkor += skor;
+  }
+  
+  // Hitung nilai akhir dan predikat
+  var nilaiAkhir = Math.round(totalSkor / nb * 100) / 100;
+  var predikat = '';
+  if (nilaiAkhir >= 85) predikat = 'Sangat Baik';
+  else if (nilaiAkhir >= 75) predikat = 'Baik';
+  else if (nilaiAkhir >= 60) predikat = 'Cukup';
+  else predikat = 'Kurang';
+  
+  // Ambil materi dari penilaian (fallback jika kosong)
+  var materi = String(pen.Materi || '').trim();
+  if (!materi) {
+    // Fallback berdasarkan kode penilaian
+    if (k === 'PSAS_GANJIL_8') {
+      materi = 'Pola Bilangan, Koordinat Kartesius, Relasi dan Fungsi, Persamaan Garis Lurus, Teorema Pythagoras, Lingkaran, Bangun Ruang Sisi Datar, Statistika';
+    } else if (k === 'PS_GANJIL_8') {
+      materi = 'Kedudukan dan Fungsi Pancasila, UUD NRI Tahun 1945, dan Tata Urutan Peraturan Perundang-Undangan';
+    } else {
+      materi = 'Matematika Kelas 8 Semester Ganjil';
+    }
+  }
+  
+  // Tanggal penyelesaian (dari bagian terakhir yang selesai)
+  var tanggalSelesai = bagianData[nb - 1].waktu || ts_();
+  
+  return {
+    ok: true,
+    siswa: {
+      nipd: n,
+      nama: s.NAMA,
+      kelas: s.KLS
+    },
+    penilaian: {
+      kode: k,
+      nama: pen.Nama_Penilaian,
+      materi: materi,
+      jumlah_bagian: nb
+    },
+    hasil: {
+      bagian: bagianData,
+      nilai_akhir: nilaiAkhir,
+      predikat: predikat,
+      tanggal_selesai: tanggalSelesai
+    }
+  };
+}
+
 // ---------- Admin ----------
 function adminLogin_(pin) {
   var c = CacheService.getScriptCache(), n = Number(c.get('gagal:admin') || 0);
@@ -896,7 +979,7 @@ function adminRekap_(token, kode) {
         };
       }
       table_('Siswa').rows.forEach(function (s) {
-        var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
+        var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, menunggu = 0, toler = false, any = false, bagianAda = 0;
         for (var j = 1; j <= nb; j++) {
           var x = m[j];
           if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
@@ -905,14 +988,30 @@ function adminRekap_(token, kode) {
           if (x && x.ada_data) { 
             var skorBagian = x.skor;
             b.push(skorBagian); 
-            sum += skorBagian; 
-            if (x.selesai) done++; 
+            sum += skorBagian;
+            bagianAda++;
+            if (x.selesai) done++;
+            else if (x.menunggu) menunggu++;
           } else b.push(null);
         }
+        
+        // Tentukan status berdasarkan kondisi
+        var statusRekap;
+        if (bagianAda === 0) {
+          statusRekap = 'Belum Mengerjakan';
+        } else if (done === nb) {
+          statusRekap = 'Sudah Selesai';
+        } else if (bagianAda === nb) {
+          // Semua bagian ada nilai tapi belum semua selesai pembahasan
+          statusRekap = 'Menunggu Pembahasan';
+        } else {
+          statusRekap = 'Belum Selesai';
+        }
+        
         allRows.push({ 
           nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
           nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
-          status: done === nb ? 'Sudah Selesai' : (any ? 'Belum Selesai' : 'Belum Mengerjakan'),
+          status: statusRekap,
           status_waktu: any ? (toler ? 'Dalam Toleransi' : 'Tepat Waktu') : '' 
         });
       });
@@ -949,7 +1048,7 @@ function adminRekap_(token, kode) {
     };
   }
   var rows = table_('Siswa').rows.map(function (s) {
-    var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
+    var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, menunggu = 0, toler = false, any = false, bagianAda = 0;
     for (var j = 1; j <= nb; j++) {
       var x = m[j];
       if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
@@ -958,13 +1057,29 @@ function adminRekap_(token, kode) {
       if (x && x.ada_data) { 
         var skorBagian = x.skor;
         b.push(skorBagian); 
-        sum += skorBagian; 
-        if (x.selesai) done++; 
+        sum += skorBagian;
+        bagianAda++;
+        if (x.selesai) done++;
+        else if (x.menunggu) menunggu++;
       } else b.push(null);
     }
+    
+    // Tentukan status berdasarkan kondisi
+    var statusRekap;
+    if (bagianAda === 0) {
+      statusRekap = 'Belum Mengerjakan';
+    } else if (done === nb) {
+      statusRekap = 'Sudah Selesai';
+    } else if (bagianAda === nb) {
+      // Semua bagian ada nilai tapi belum semua selesai pembahasan
+      statusRekap = 'Menunggu Pembahasan';
+    } else {
+      statusRekap = 'Belum Selesai';
+    }
+    
     return { nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
       nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
-      status: done === nb ? 'Sudah Selesai' : (any ? 'Belum Selesai' : 'Belum Mengerjakan'),
+      status: statusRekap,
       status_waktu: any ? (toler ? 'Dalam Toleransi' : 'Tepat Waktu') : '' };
   });
   return { ok: true, kode: k, jumlah_bagian: nb, rows: rows };

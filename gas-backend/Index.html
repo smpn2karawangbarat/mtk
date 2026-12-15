@@ -81,6 +81,12 @@ button.sec:hover{background:#e5e7eb}
 .cmodal h3{margin:0 0 8px;font-size:1.08rem}
 .cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
 .hide{display:none!important}
+@media print{
+  body{background:#fff;padding:0}
+  header,.no-print,button,.ac-bar,.status-badge{display:none!important}
+  #sertifikat-container{max-width:100%!important;margin:0!important;box-shadow:none!important;page-break-inside:avoid}
+  main{max-width:100%;padding:0}
+}
 </style>
 </head>
 <body>
@@ -428,11 +434,147 @@ function muatDash() {
       btn.disabled = !prevOk;
       var ket = b.status === 'Selesai' ? 'Skor ' + b.skor : (isWajibBaca ? 'Wajib Baca Pembahasan' : b.status);
       var badgeClass = 'badge' + (b.status === 'Selesai' ? ' ok' : (isWajibBaca ? ' warn' : ''));
-      box.appendChild(h('div', { class: 'card' }, [
+      
+      // Info tambahan jika ada nilai tapi belum centang pembahasan
+      var infoExtra = null;
+      if (isWajibBaca) {
+        infoExtra = h('p', { 
+          text: '✓ Nilai sudah tersimpan. Silakan buka & centang pembahasan agar status menjadi Selesai dan Sertifikat Hasil dapat dibuka.', 
+          style: 'color:#b45309;font-size:0.9rem;margin:8px 0 0 0;font-weight:500' 
+        });
+      }
+      
+      var cardContent = [
         h('div', { class: 'row' }, [h('b', { text: 'Bagian ' + b.bagian }), h('span', { class: badgeClass, text: ket }), h('span', { class: 'sp' }), btn])
-      ]));
+      ];
+      if (infoExtra) cardContent.push(infoExtra);
+      
+      box.appendChild(h('div', { class: 'card' }, cardContent));
     });
+    
+    // Tombol Sertifikat Hasil (jika semua bagian selesai)
+    var semuaSelesai = d.bagian.every(function (b) { return b.status === 'Selesai'; });
+    if (semuaSelesai && d.bagian.length > 0) {
+      var btnSertifikat = h('button', { 
+        class: 'pri', 
+        text: '🏆 Lihat Sertifikat Hasil', 
+        style: 'width:100%;padding:16px;font-size:1.1rem;background:#16a34a;margin-top:16px',
+        onclick: function () { muatSertifikat(); }
+      });
+      box.appendChild(btnSertifikat);
+    }
   }).catch(function (e) { $('d-bagian').textContent = e.message; Toast.error(e.message); });
+}
+
+// ========== Sertifikat Hasil ==========
+function muatSertifikat() {
+  show('v-dash');
+  $('d-bagian').textContent = 'Memuat sertifikat...';
+  
+  api({ action: 'sertifikat_hasil', nipd: S.siswa.nipd, kode: S.kode, token: S.token }).then(function (d) {
+    tampilSertifikat(d);
+  }).catch(function (e) {
+    Toast.error(e.message);
+    $('d-bagian').textContent = 'Gagal memuat sertifikat: ' + e.message;
+  });
+}
+
+function tampilSertifikat(data) {
+  show('v-dash');
+  var box = $('d-bagian');
+  box.innerHTML = '';
+  
+  // Container sertifikat dengan border ganda
+  var sertifikat = h('div', { 
+    id: 'sertifikat-container',
+    style: 'max-width:800px;margin:0 auto;background:#fff;padding:20px;border:4px solid #16a34a;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.15)'
+  });
+  
+  // Inner border (emas)
+  var innerBorder = h('div', { 
+    style: 'border:2px solid #ca8a04;padding:32px;border-radius:8px;background:#fefce8'
+  });
+  
+  // Header dengan ikon
+  var header = h('div', { style: 'text-align:center;margin-bottom:24px' });
+  header.appendChild(h('div', { text: '🇮🇩 🦅 🏛️ ⚖️ 📖', style: 'font-size:2.5rem;margin-bottom:12px' }));
+  header.appendChild(h('h1', { text: 'Sertifikat Penghargaan', style: 'color:#166534;margin:0 0 8px 0;font-size:2rem;font-weight:800' }));
+  header.appendChild(h('p', { text: 'Diberikan sebagai apresiasi atas penyelesaian', style: 'color:#65a30d;margin:0;font-size:1rem' }));
+  header.appendChild(h('p', { text: data.penilaian.nama + ' kepada', style: 'color:#65a30d;margin:0;font-size:1rem;font-weight:600' }));
+  innerBorder.appendChild(header);
+  
+  // Nama siswa (highlight)
+  var namaSiswa = h('div', { style: 'text-align:center;margin:24px 0;padding:16px;background:#fef3c7;border-radius:8px;border:2px solid #fbbf24' });
+  namaSiswa.appendChild(h('h2', { text: data.siswa.nama, style: 'color:#b45309;margin:0 0 4px 0;font-size:1.8rem;font-weight:800;text-transform:uppercase' }));
+  namaSiswa.appendChild(h('p', { text: 'Kelas ' + data.siswa.kelas, style: 'color:#92400e;margin:0;font-size:1.1rem;font-weight:600' }));
+  innerBorder.appendChild(namaSiswa);
+  
+  // Materi
+  var materiBox = h('div', { style: 'margin:20px 0;padding:16px;background:#fff;border-radius:8px;border:1px solid #d4d4d8' });
+  materiBox.appendChild(h('h3', { text: 'Materi:', style: 'color:#166534;margin:0 0 8px 0;font-size:1rem;font-weight:700' }));
+  materiBox.appendChild(h('p', { text: data.penilaian.materi, style: 'color:#3f3f46;margin:0;line-height:1.6' }));
+  innerBorder.appendChild(materiBox);
+  
+  // Rincian Nilai Per Bagian
+  var nilaiBox = h('div', { style: 'margin:20px 0' });
+  nilaiBox.appendChild(h('h3', { text: 'Rincian Nilai Per Bagian:', style: 'color:#166534;margin:0 0 12px 0;font-size:1rem;font-weight:700' }));
+  
+  var bagianGrid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px' });
+  data.hasil.bagian.forEach(function (b) {
+    var bagianCard = h('div', { style: 'background:#f0fdf4;border:2px solid #16a34a;border-radius:8px;padding:12px;text-align:center' });
+    bagianCard.appendChild(h('div', { text: 'Bagian ' + b.bagian, style: 'font-weight:600;color:#166534;margin-bottom:4px' }));
+    bagianCard.appendChild(h('div', { text: b.skor, style: 'font-size:1.5rem;font-weight:800;color:#15803d' }));
+    bagianGrid.appendChild(bagianCard);
+  });
+  nilaiBox.appendChild(bagianGrid);
+  innerBorder.appendChild(nilaiBox);
+  
+  // Skor Akhir & Predikat
+  var hasilAkhir = h('div', { style: 'margin:24px 0;padding:20px;background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border-radius:12px;border:3px solid #f59e0b;text-align:center' });
+  hasilAkhir.appendChild(h('div', { text: 'Skor Akhir', style: 'color:#92400e;font-weight:600;margin-bottom:8px' }));
+  hasilAkhir.appendChild(h('div', { text: data.hasil.nilai_akhir + '/100', style: 'font-size:2.5rem;font-weight:800;color:#b45309;margin-bottom:12px' }));
+  hasilAkhir.appendChild(h('div', { text: 'Predikat: ' + data.hasil.predikat, style: 'font-size:1.3rem;font-weight:700;color:#78350f' }));
+  innerBorder.appendChild(hasilAkhir);
+  
+  // Tanggal & Pesan
+  var footer = h('div', { style: 'text-align:center;margin-top:24px;padding-top:20px;border-top:2px solid #ca8a04' });
+  footer.appendChild(h('p', { text: 'Tanggal: ' + data.hasil.tanggal_selesai, style: 'color:#65a30d;margin:0 0 12px 0;font-weight:600' }));
+  footer.appendChild(h('p', { text: 'Terima kasih sudah belajar dengan tekun. Terus semangat!', style: 'color:#854d0e;margin:0;font-size:1.05rem;font-weight:600;font-style:italic' }));
+  footer.appendChild(h('div', { text: '📜 🔨 🪜', style: 'font-size:2rem;margin-top:12px' }));
+  innerBorder.appendChild(footer);
+  
+  sertifikat.appendChild(innerBorder);
+  box.appendChild(sertifikat);
+  
+  // Tombol aksi (tidak ikut print)
+  var btnContainer = h('div', { 
+    class: 'no-print',
+    style: 'max-width:800px;margin:20px auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px'
+  });
+  
+  var btnCetak = h('button', { 
+    class: 'pri', 
+    text: '🖨️ Cetak / Simpan Sertifikat',
+    style: 'background:#dc2626;padding:16px',
+    onclick: function () { window.print(); }
+  });
+  
+  var btnKembali = h('button', { 
+    text: '← Kembali ke Hasil',
+    style: 'padding:16px',
+    onclick: function () { muatDash(); }
+  });
+  
+  var btnMenu = h('button', { 
+    text: '🏠 Menu Utama',
+    style: 'padding:16px',
+    onclick: function () { show('v-nama'); }
+  });
+  
+  btnContainer.appendChild(btnCetak);
+  btnContainer.appendChild(btnKembali);
+  btnContainer.appendChild(btnMenu);
+  box.appendChild(btnContainer);
 }
 
 // ========== PIN Ujian ==========
