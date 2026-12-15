@@ -869,19 +869,78 @@ function adminMonitor_(token, kode) {
 
 function adminRekap_(token, kode) {
   admin_(token);
+  
+  // Support filter "Semua" jika kode kosong
+  if (!kode || kode === '') {
+    // Ambil semua data dari semua penilaian
+    var allPenilaian = table_('Penilaian').rows.filter(aktif_);
+    if (!allPenilaian.length) throw new Error('Tidak ada penilaian aktif.');
+    
+    var allRows = [];
+    allPenilaian.forEach(function (pen) {
+      var nb = Number(pen.Jumlah_Bagian) || 4, k = pen.Kode_Penilaian;
+      var v = sheet_('Hasil').getDataRange().getDisplayValues(), map = {}, i;
+      for (i = 1; i < v.length; i++) {
+        if (v[i][2] !== k) continue;
+        var m = map[v[i][3]] = map[v[i][3]] || {};
+        var skorVal = String(v[i][8]).trim();
+        var skor = skorVal === '' ? null : Number(skorVal);
+        m[Number(v[i][7])] = { skor: skor, selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
+      }
+      table_('Siswa').rows.forEach(function (s) {
+        var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
+        for (var j = 1; j <= nb; j++) {
+          var x = m[j];
+          if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
+          if (x && (x.selesai || x.menunggu)) { 
+            var skorBagian = x.skor === null || isNaN(x.skor) ? 0 : x.skor;
+            b.push(skorBagian); 
+            sum += skorBagian; 
+            if (x.selesai) done++; 
+          } else b.push(null);
+        }
+        allRows.push({ 
+          nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
+          nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
+          status: done === nb ? 'Sudah Selesai' : (any ? 'Belum Selesai' : 'Belum Mengerjakan'),
+          status_waktu: any ? (toler ? 'Dalam Toleransi' : 'Tepat Waktu') : '' 
+        });
+      });
+    });
+    
+    // Deduplicate berdasarkan NIPD (ambil yang terbaru)
+    var uniqueMap = {};
+    allRows.forEach(function (r) {
+      if (!uniqueMap[r.nipd] || uniqueMap[r.nipd].status === 'Belum Mengerjakan') {
+        uniqueMap[r.nipd] = r;
+      }
+    });
+    var uniqueRows = Object.keys(uniqueMap).map(function (nipd) { return uniqueMap[nipd]; });
+    
+    return { ok: true, kode: '', jumlah_bagian: 4, rows: uniqueRows };
+  }
+  
+  // Single penilaian (existing logic)
   var pen = penilaian_(kode), nb = Number(pen.Jumlah_Bagian) || 4, k = pen.Kode_Penilaian;
   var v = sheet_('Hasil').getDataRange().getDisplayValues(), map = {}, i;
   for (i = 1; i < v.length; i++) {
     if (v[i][2] !== k) continue;
     var m = map[v[i][3]] = map[v[i][3]] || {};
-    m[Number(v[i][7])] = { skor: v[i][8] === '' ? null : Number(v[i][8]), selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
+    var skorVal = String(v[i][8]).trim();
+    var skor = skorVal === '' ? null : Number(skorVal);
+    m[Number(v[i][7])] = { skor: skor, selesai: v[i][11] === 'Selesai', menunggu: v[i][11] === 'Menunggu Pembahasan', waktu: v[i][10] };
   }
   var rows = table_('Siswa').rows.map(function (s) {
     var m = map[String(s.NIPD)] || {}, b = [], sum = 0, done = 0, toler = false, any = false;
     for (var j = 1; j <= nb; j++) {
       var x = m[j];
       if (x) { any = true; if (x.waktu === 'Dalam Toleransi') toler = true; }
-      if (x && (x.selesai || x.menunggu)) { b.push(x.skor); sum += x.skor; if (x.selesai) done++; } else b.push(null);
+      if (x && (x.selesai || x.menunggu)) { 
+        var skorBagian = x.skor === null || isNaN(x.skor) ? 0 : x.skor;
+        b.push(skorBagian); 
+        sum += skorBagian; 
+        if (x.selesai) done++; 
+      } else b.push(null);
     }
     return { nipd: String(s.NIPD), nama: s.NAMA, kls: s.KLS, ruang: s.RUANG, bagian: b,
       nilai_akhir: any ? Math.round(sum / nb * 100) / 100 : null,
