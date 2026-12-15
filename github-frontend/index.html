@@ -30,6 +30,7 @@ button.kls{font-size:1.1rem;font-weight:600;padding:18px 0}
 .kisi{background:#f0f4ff;border-left:4px solid var(--pri);padding:8px 12px;border-radius:6px;font-size:.88rem;margin-bottom:12px}
 .opsi{display:block;width:100%;text-align:left;margin-bottom:8px}
 .opsi.sel{border-color:var(--pri);background:#eaf0ff}
+.opsi.selected{border-color:var(--pri);background:#eaf0ff}
 .opsi.benar{border-color:var(--ok);background:#e6f6ef}
 .opsi.salah{border-color:var(--bad);background:#fdecea}
 .soalimg{max-width:100%;height:auto;display:block;margin:10px 0;border:1px solid var(--bd);border-radius:8px}
@@ -139,9 +140,11 @@ button.sec:hover{background:#e5e7eb}
     <div class="row"><b id="p-judul"></b><span class="sp"></span><span class="badge ok" id="p-skor"></span></div>
     <div class="bar"><i id="p-bar"></i></div>
     <div id="p-isi"></div>
-    <div id="p-cek" class="card">
-      <label class="chk"><input type="checkbox" id="c1"> Saya sudah <b>memahami</b> pembahasan soal ini.</label>
-      <label class="chk"><input type="checkbox" id="c2"> Saya sudah <b>mencatat</b> pembahasan soal ini.</label>
+    <div id="bahas-cek">
+      <div id="p-cek" class="card">
+        <label class="chk"><input type="checkbox" id="c1"> Saya sudah <b>memahami</b> pembahasan soal ini.</label>
+        <label class="chk"><input type="checkbox" id="c2"> Saya sudah <b>mencatat</b> pembahasan soal ini.</label>
+      </div>
     </div>
     <div class="row"><button id="p-sblm">&larr; Sebelumnya</button><span class="sp"></span><button id="p-lanjut" class="pri" disabled>Berikutnya &rarr;</button></div>
   </section>

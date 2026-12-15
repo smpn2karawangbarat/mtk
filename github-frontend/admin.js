@@ -245,7 +245,7 @@ function aturTimer() {
 }
 
 // ---------- Live Monitoring ----------
-var ST_MON = ['Sedang Mengerjakan', 'Membaca Pembahasan', 'Selesai', 'Tidak aktif'];
+var ST_MON = ['Sedang Mengerjakan', 'Membaca Pembahasan', 'Terkunci', 'Selesai', 'Tidak aktif'];
 
 function statusMon(r) {
   if (r.status !== 'Selesai' && r.detik !== null && r.detik > 90) return 'Tidak aktif';
@@ -551,6 +551,7 @@ function muatLockConfig() {
     $('lock-toggle').checked = lc.lock_enabled;
     $('autounlock-toggle').checked = lc.auto_unlock_enabled;
     $('waktu-autounlock').value = lc.waktu_auto_unlock || 5;
+    $('pembahasan-toggle').checked = c.pembahasan_aktif !== false;
     updateLockStatus();
   }).catch(function (e) {
     Toast.error('Gagal memuat config: ' + e.message);
@@ -560,6 +561,7 @@ function muatLockConfig() {
 function updateLockStatus() {
   var lockEnabled = $('lock-toggle').checked;
   var autoUnlockEnabled = $('autounlock-toggle').checked;
+  var pembahasanAktif = $('pembahasan-toggle').checked;
   $('autounlock-wrap').style.display = lockEnabled ? 'block' : 'none';
   
   var statusText = '';
@@ -572,6 +574,7 @@ function updateLockStatus() {
   } else {
     statusText = 'ℹ️ Lock Off (Hanya monitoring aktivitas)';
   }
+  statusText += ' • Pembahasan: ' + (pembahasanAktif ? 'Aktif' : 'Nonaktif');
   $('lock-status-text').textContent = statusText;
 }
 
@@ -579,6 +582,7 @@ function simpanLockConfig() {
   var lockValue = $('lock-toggle').checked ? 'On' : 'Off';
   var autoUnlockValue = $('autounlock-toggle').checked ? 'On' : 'Off';
   var waktu = parseInt($('waktu-autounlock').value, 10) || 5;
+  var pembahasanValue = $('pembahasan-toggle').checked ? 'Ya' : 'Tidak';
   
   if (waktu < 1 || waktu > 60) {
     Toast.warning('Waktu auto-unlock harus antara 1-60 menit.');
@@ -586,8 +590,15 @@ function simpanLockConfig() {
   }
   
   $('btn-simpan-lock').disabled = true;
-  api({ action: 'update_config_lock', token: A.token, lock: lockValue, auto_unlock: autoUnlockValue, waktu: String(waktu) + ' Menit' }).then(function (d) {
-    Toast.success('Pengaturan Lock berhasil disimpan!');
+  api({ 
+    action: 'update_config_lock', 
+    token: A.token, 
+    lock: lockValue, 
+    auto_unlock: autoUnlockValue, 
+    waktu: String(waktu) + ' Menit',
+    pembahasan_aktif: pembahasanValue
+  }).then(function (d) {
+    Toast.success('Pengaturan berhasil disimpan!');
     updateLockStatus();
   }).catch(function (e) {
     Toast.error('Gagal menyimpan: ' + e.message);

@@ -67,7 +67,7 @@ function route_(r) {
   if (a === 'admin_monitor') return adminMonitor_(r.token, r.kode);
   if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
-  if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu);
+  if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu, r.pembahasan_aktif);
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
   throw new Error('Aksi tidak dikenal: ' + a);
 }
@@ -234,7 +234,8 @@ function cfg_() {
       lock_enabled: String(i.Lock || 'On').trim().toLowerCase() === 'on',
       auto_unlock_enabled: String(i.Auto_Unlock || 'Off').trim().toLowerCase() === 'on',
       waktu_auto_unlock: parseInt(String(i.Waktu_AutoUnlock || '5').replace(/[^0-9]/g, ''), 10) || 5
-    }
+    },
+    pembahasan_aktif: String(i.Pembahasan_Aktif || 'Ya').trim().toLowerCase() === 'ya'
   };
   o.paket = table_('Penilaian').rows.filter(aktif_).map(ringkasPaket_);
   if (pen) {
@@ -538,12 +539,27 @@ function nilai_(s, nipd, pen, jaw) {
 }
 
 function review_(nipd, pen, bag, detail) {
+  var info = info_();
+  var pembahasanAktif = String(info.Pembahasan_Aktif || 'Ya').trim().toLowerCase() === 'ya';
+  
   var bank = {};
   table_('BankSoal').rows.forEach(function (s) { bank[s.ID_Soal] = s; });
   return (detail.soal || []).map(function (id, i) {
     var s = bank[id];
     if (!s) return null;
-    return { soal: soalKlien_(s, nipd, pen, i + 1), pembahasan: s.Pembahasan, hasil: nilai_(s, nipd, pen, (detail.jawaban || {})[id]) };
+    
+    var hasil = nilai_(s, nipd, pen, (detail.jawaban || {})[id]);
+    
+    // Jika Pembahasan_Aktif = Tidak, hapus kunci jawaban dari hasil
+    if (!pembahasanAktif) {
+      hasil = { jwb: hasil.jwb, benar: null, poin: hasil.poin }; // Hapus info kunci
+    }
+    
+    return { 
+      soal: soalKlien_(s, nipd, pen, i + 1), 
+      pembahasan: pembahasanAktif ? s.Pembahasan : '', // Kosongkan pembahasan jika nonaktif
+      hasil: hasil 
+    };
   }).filter(Boolean);
 }
 
@@ -889,7 +905,7 @@ function cekAutoUnlock_(nipd, kode, bagian) {
 }
 
 // ---------- Update Config Lock (Admin) ----------
-function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock) {
+function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock, pembahasanAktif) {
   admin_(token);
   
   var sh = sheet_('Info');
@@ -907,21 +923,28 @@ function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock) {
     } else if (key === 'Waktu_AutoUnlock') {
       sh.getRange(i + 1, 2).setValue(waktuAutoUnlock);
       updated = true;
+    } else if (key === 'Pembahasan_Aktif' && pembahasanAktif !== undefined) {
+      sh.getRange(i + 1, 2).setValue(pembahasanAktif);
+      updated = true;
     }
   }
   
   // Jika key belum ada, tambahkan
   if (!updated) {
     var lastRow = sh.getLastRow();
-    sh.getRange(lastRow + 1, 1, 3, 2).setValues([
+    var newRows = [
       ['Lock', lockValue],
       ['Auto_Unlock', autoUnlockValue],
       ['Waktu_AutoUnlock', waktuAutoUnlock]
-    ]);
+    ];
+    if (pembahasanAktif !== undefined) {
+      newRows.push(['Pembahasan_Aktif', pembahasanAktif]);
+    }
+    sh.getRange(lastRow + 1, 1, newRows.length, 2).setValues(newRows);
   }
   
   clearCache();
-  return { ok: true, lock: lockValue, auto_unlock: autoUnlockValue, waktu: waktuAutoUnlock };
+  return { ok: true, lock: lockValue, auto_unlock: autoUnlockValue, waktu: waktuAutoUnlock, pembahasan_aktif: pembahasanAktif };
 }
 
 // ---------- Sertifikat Hasil ----------
