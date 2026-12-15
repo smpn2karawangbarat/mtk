@@ -80,6 +80,9 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
     - **Frontend `games/auth.css`**: Style wrapper PIN dengan positioning absolute untuk tombol toggle, opacity hover effect.
     - **Frontend `games/auth.js`**: Tambah event listener toggle PIN visibility (password ↔ text), ikon berubah (👁️ ↔ 🙈).
     - **Deployment**: Versi @24 (clasp deploy).
+  - **2026-12-15 @25**: Fix routing URL game & link dashboard:
+    - **`games/auth.js`**: Fix redirect URL setelah login - convert underscore ke kebab-case (`timbangan_aljabar` → `timbangan-aljabar`) agar match dengan nama folder fisik di GitHub Pages.
+    - **`games/index.html`**: Fix link "Kembali ke Dashboard Ujian" dari `../` menjadi `../github-frontend/` agar mengarah ke halaman ujian yang benar.
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)
