@@ -454,6 +454,8 @@ function muatDash() {
     
     // Tombol Sertifikat Hasil (jika semua bagian selesai)
     var semuaSelesai = d.bagian.every(function (b) { return b.status === 'Selesai'; });
+    var adaMenunggu = d.bagian.some(function (b) { return b.status === 'Menunggu Pembahasan'; });
+    
     if (semuaSelesai && d.bagian.length > 0) {
       var btnSertifikat = h('button', { 
         class: 'pri', 
@@ -462,6 +464,21 @@ function muatDash() {
         onclick: function () { muatSertifikat(); }
       });
       box.appendChild(btnSertifikat);
+    } else if (adaMenunggu || d.bagian.some(function (b) { return b.status !== 'Selesai' && b.status !== 'Belum Dikerjakan'; })) {
+      // Banner peringatan jika belum semua selesai
+      var peringatan = h('div', { 
+        class: 'status-badge st-t4',
+        style: 'margin-top:16px;padding:16px;background:#fef3c7;border:2px solid #f59e0b;border-radius:12px'
+      });
+      peringatan.appendChild(h('div', { 
+        text: '⚠️ Kamu belum menyelesaikan Pembahasan', 
+        style: 'font-weight:700;color:#b45309;margin-bottom:8px;font-size:1.05rem' 
+      }));
+      peringatan.appendChild(h('div', { 
+        text: 'Klik tombol "Buka Pembahasan" di bagian yang belum selesai untuk melihat sertifikat hasil.', 
+        style: 'color:#92400e;line-height:1.5' 
+      }));
+      box.appendChild(peringatan);
     }
   }).catch(function (e) { $('d-bagian').textContent = e.message; Toast.error(e.message); });
 }
@@ -495,9 +512,28 @@ function tampilSertifikat(data) {
     style: 'border:2px solid #ca8a04;padding:32px;border-radius:8px;background:#fefce8'
   });
   
-  // Header dengan ikon
+  // Header dengan ikon MATEMATIKA (SVG inline)
   var header = h('div', { style: 'text-align:center;margin-bottom:24px' });
-  header.appendChild(h('div', { text: '🇮🇩 🦅 🏛️ ⚖️ 📖', style: 'font-size:2.5rem;margin-bottom:12px' }));
+  
+  // SVG Ornamen Matematika Atas
+  var svgOrnamen = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgOrnamen.setAttribute('width', '100%');
+  svgOrnamen.setAttribute('height', '60');
+  svgOrnamen.setAttribute('viewBox', '0 0 400 60');
+  svgOrnamen.setAttribute('style', 'margin-bottom:16px');
+  svgOrnamen.innerHTML = '<text x="50" y="40" font-size="32" fill="#166534" font-weight="bold">π</text>' +
+    '<text x="100" y="40" font-size="28" fill="#15803d">√x</text>' +
+    '<polygon points="150,15 165,45 135,45" fill="none" stroke="#166534" stroke-width="2"/>' +
+    '<line x1="195" y1="20" x2="195" y2="45" stroke="#ca8a04" stroke-width="2"/>' +
+    '<line x1="190" y1="25" x2="200" y2="25" stroke="#ca8a04" stroke-width="2"/>' +
+    '<line x1="190" y1="40" x2="200" y2="40" stroke="#ca8a04" stroke-width="2"/>' +
+    '<text x="230" y="40" font-size="32" fill="#b45309" font-weight="bold">∑</text>' +
+    '<path d="M 280 20 Q 290 30 280 40" fill="none" stroke="#166534" stroke-width="2"/>' +
+    '<circle cx="310" cy="30" r="12" fill="#fbbf24"/>' +
+    '<path d="M 310 20 L 310 32 M 310 32 L 318 32" stroke="#b45309" stroke-width="2" fill="none"/>' +
+    '<text x="340" y="40" font-size="28" fill="#15803d" font-weight="bold">🏆</text>';
+  header.appendChild(svgOrnamen);
+  
   header.appendChild(h('h1', { text: 'Sertifikat Penghargaan', style: 'color:#166534;margin:0 0 8px 0;font-size:2rem;font-weight:800' }));
   header.appendChild(h('p', { text: 'Diberikan sebagai apresiasi atas penyelesaian', style: 'color:#65a30d;margin:0;font-size:1rem' }));
   header.appendChild(h('p', { text: data.penilaian.nama + ' kepada', style: 'color:#65a30d;margin:0;font-size:1rem;font-weight:600' }));
@@ -523,7 +559,8 @@ function tampilSertifikat(data) {
   data.hasil.bagian.forEach(function (b) {
     var bagianCard = h('div', { style: 'background:#f0fdf4;border:2px solid #16a34a;border-radius:8px;padding:12px;text-align:center' });
     bagianCard.appendChild(h('div', { text: 'Bagian ' + b.bagian, style: 'font-weight:600;color:#166534;margin-bottom:4px' }));
-    bagianCard.appendChild(h('div', { text: b.skor, style: 'font-size:1.5rem;font-weight:800;color:#15803d' }));
+    var skorFormatted = typeof b.skor === 'number' ? b.skor.toFixed(2) : '0.00';
+    bagianCard.appendChild(h('div', { text: skorFormatted, style: 'font-size:1.5rem;font-weight:800;color:#15803d' }));
     bagianGrid.appendChild(bagianCard);
   });
   nilaiBox.appendChild(bagianGrid);
@@ -532,7 +569,8 @@ function tampilSertifikat(data) {
   // Skor Akhir & Predikat
   var hasilAkhir = h('div', { style: 'margin:24px 0;padding:20px;background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border-radius:12px;border:3px solid #f59e0b;text-align:center' });
   hasilAkhir.appendChild(h('div', { text: 'Skor Akhir', style: 'color:#92400e;font-weight:600;margin-bottom:8px' }));
-  hasilAkhir.appendChild(h('div', { text: data.hasil.nilai_akhir + '/100', style: 'font-size:2.5rem;font-weight:800;color:#b45309;margin-bottom:12px' }));
+  var nilaiFormatted = typeof data.hasil.nilai_akhir === 'number' ? data.hasil.nilai_akhir.toFixed(2) : '0.00';
+  hasilAkhir.appendChild(h('div', { text: nilaiFormatted + '/100', style: 'font-size:2.5rem;font-weight:800;color:#b45309;margin-bottom:12px' }));
   hasilAkhir.appendChild(h('div', { text: 'Predikat: ' + data.hasil.predikat, style: 'font-size:1.3rem;font-weight:700;color:#78350f' }));
   innerBorder.appendChild(hasilAkhir);
   
@@ -540,7 +578,21 @@ function tampilSertifikat(data) {
   var footer = h('div', { style: 'text-align:center;margin-top:24px;padding-top:20px;border-top:2px solid #ca8a04' });
   footer.appendChild(h('p', { text: 'Tanggal: ' + data.hasil.tanggal_selesai, style: 'color:#65a30d;margin:0 0 12px 0;font-weight:600' }));
   footer.appendChild(h('p', { text: 'Terima kasih sudah belajar dengan tekun. Terus semangat!', style: 'color:#854d0e;margin:0;font-size:1.05rem;font-weight:600;font-style:italic' }));
-  footer.appendChild(h('div', { text: '📜 🔨 🪜', style: 'font-size:2rem;margin-top:12px' }));
+  
+  // SVG Ornamen Matematika Bawah
+  var svgBawah = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgBawah.setAttribute('width', '100%');
+  svgBawah.setAttribute('height', '40');
+  svgBawah.setAttribute('viewBox', '0 0 300 40');
+  svgBawah.setAttribute('style', 'margin-top:12px');
+  svgBawah.innerHTML = '<text x="50" y="25" font-size="20" fill="#b45309">∞</text>' +
+    '<text x="90" y="25" font-size="20" fill="#166534">≠</text>' +
+    '<text x="130" y="25" font-size="20" fill="#ca8a04">≈</text>' +
+    '<text x="170" y="25" font-size="20" fill="#15803d">∫</text>' +
+    '<text x="210" y="25" font-size="20" fill="#b45309">∑</text>' +
+    '<text x="250" y="25" font-size="20" fill="#166534">∆</text>';
+  footer.appendChild(svgBawah);
+  
   innerBorder.appendChild(footer);
   
   sertifikat.appendChild(innerBorder);

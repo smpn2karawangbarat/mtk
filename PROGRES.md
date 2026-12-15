@@ -57,6 +57,7 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
 - **5 Fitur Baru**: Backend 100% selesai (2026-12-14). Frontend 100% selesai (2026-12-14). Siap untuk build GAS frontend, smoke test extension, dan deployment.
 - **Deployment Log**:
   - **2026-12-15 @15**: Fix rekap admin (status "Menunggu Pembahasan" sekarang muncul jika semua bagian ada nilai tapi belum semua centang pembahasan) + Fitur Sertifikat Hasil (endpoint `sertifikat_hasil`, validasi syarat akses, hitung predikat, UI sertifikat klasik dengan border ganda hijau-emas, 3 tombol aksi: Cetak/Kembali/Menu, `@media print` untuk cetak presisi).
+  - **2026-12-15 @16**: Fix parsing skor desimal koma (helper `parseSkor_()` di backend untuk handle locale Indonesia "83,33" → 83.33), ganti ikon sertifikat dari tema PPKn ke Matematika (SVG inline: π, √x, ∑, ∞, segitiga, penggaris, piala), ganti materi fallback ke Matematika (Bilangan Berpangkat, Teorema Pythagoras, dll), format skor toFixed(2), banner peringatan "Belum menyelesaikan Pembahasan" di dashboard jika ada bagian Menunggu Pembahasan.
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

@@ -201,6 +201,16 @@ function cekWaktu_(pen) {
 
 function aktif_(p) { return String(p.Status || '').trim().toLowerCase() === 'aktif'; }
 
+function parseSkor_(val) {
+  // Parse skor dengan handling koma desimal (locale Indonesia)
+  // "83,33" -> 83.33, "100" -> 100, "" -> null
+  var str = String(val || '').trim();
+  if (str === '') return null;
+  str = str.replace(',', '.'); // Ganti koma dengan titik
+  var num = parseFloat(str);
+  return isNaN(num) ? null : num;
+}
+
 function penilaian_(kode) {
   var r = table_('Penilaian').rows.filter(function (p) { return kode ? p.Kode_Penilaian === kode : aktif_(p); });
   if (!r.length) throw new Error('Penilaian aktif tidak ditemukan.');
@@ -814,7 +824,7 @@ function sertifikatHasil_(nipd, kode, token) {
       throw new Error('Sertifikat belum bisa diakses. Bagian ' + i + ' belum selesai (Status: ' + statusBagian + '). Pastikan semua bagian sudah dikerjakan dan pembahasan sudah dicentang.');
     }
     
-    var skor = h.data[8] === '' ? 0 : Number(h.data[8]);
+    var skor = parseSkor_(h.data[8]) || 0; // Parse dengan handling koma desimal
     bagianData.push({
       bagian: i,
       skor: skor,
@@ -834,11 +844,11 @@ function sertifikatHasil_(nipd, kode, token) {
   // Ambil materi dari penilaian (fallback jika kosong)
   var materi = String(pen.Materi || '').trim();
   if (!materi) {
-    // Fallback berdasarkan kode penilaian
+    // Fallback berdasarkan kode penilaian - MATERI MATEMATIKA
     if (k === 'PSAS_GANJIL_8') {
-      materi = 'Pola Bilangan, Koordinat Kartesius, Relasi dan Fungsi, Persamaan Garis Lurus, Teorema Pythagoras, Lingkaran, Bangun Ruang Sisi Datar, Statistika';
+      materi = 'Bilangan Berpangkat & Bentuk Akar, Teorema Pythagoras, serta Persamaan & Pertidaksamaan Linear Satu Variabel';
     } else if (k === 'PS_GANJIL_8') {
-      materi = 'Kedudukan dan Fungsi Pancasila, UUD NRI Tahun 1945, dan Tata Urutan Peraturan Perundang-Undangan';
+      materi = 'Operasi Bilangan Berpangkat & Bentuk Akar, Notasi Ilmiah, Teorema Pythagoras, dan Persamaan/Pertidaksamaan Linear';
     } else {
       materi = 'Matematika Kelas 8 Semester Ganjil';
     }
@@ -966,14 +976,13 @@ function adminRekap_(token, kode) {
       for (i = 1; i < v.length; i++) {
         if (v[i][2] !== k) continue;
         var m = map[v[i][3]] = map[v[i][3]] || {};
-        var skorVal = String(v[i][8]).trim();
-        var skor = skorVal === '' ? null : Number(skorVal);
+        var skor = parseSkor_(v[i][8]); // Parse dengan handling koma desimal
         var status = String(v[i][11]).trim();
         m[Number(v[i][7])] = { 
           skor: skor, 
           selesai: status === 'Selesai', 
           menunggu: status === 'Menunggu Pembahasan',
-          ada_data: skor !== null && !isNaN(skor), // Flag jika ada skor
+          ada_data: skor !== null, // Flag jika ada skor
           waktu: v[i][10],
           status: status
         };
@@ -1035,14 +1044,13 @@ function adminRekap_(token, kode) {
   for (i = 1; i < v.length; i++) {
     if (v[i][2] !== k) continue;
     var m = map[v[i][3]] = map[v[i][3]] || {};
-    var skorVal = String(v[i][8]).trim();
-    var skor = skorVal === '' ? null : Number(skorVal);
+    var skor = parseSkor_(v[i][8]); // Parse dengan handling koma desimal
     var status = String(v[i][11]).trim();
     m[Number(v[i][7])] = { 
       skor: skor, 
       selesai: status === 'Selesai', 
       menunggu: status === 'Menunggu Pembahasan',
-      ada_data: skor !== null && !isNaN(skor), // Flag jika ada skor
+      ada_data: skor !== null, // Flag jika ada skor
       waktu: v[i][10],
       status: status
     };
