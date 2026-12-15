@@ -145,6 +145,28 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
       - Sebelum semua level selesai: 1→2→3→4→5 (level selesai tidak bisa diakses lagi)
       - Setelah semua selesai: mode bebas (semua level terbuka untuk perbaiki bintang)
       - Backend `get_game_progress()`: sudah benar track max bintang per (Level, Soal_Ke)
+  - **2026-12-16 @30**: Fix generator non-zero, resume TUNDA, & separate Log_Game DB:
+    - **Generator - Hapus Soal Nol `generator.js`**:
+      - Tambah helper `randomNonZero(rand, min, max)` untuk lewati nilai 0
+      - Update Level 1: `a = randomNonZero(rand, -10, 10)` (x + 0 = 20 tidak muncul lagi)
+      - Update Level 2: `b = randomNonZero(rand, -10, 10)` (2x + 0 = 10 tidak muncul lagi)
+      - Update Level 3: `b = 5..19` (selalu positif non-zero)
+      - Update Level 4: `b = 1..5` (selalu non-zero)
+      - Update Level 5: `b = randomNonZero(rand, -10, 10)`, format spasi `+ b` / `- |b|`
+    - **Backend - Separate Game Database `Games.gs`**:
+      - `getGameSpreadsheet_()`: Baca `Game_Spreadsheet_ID` dari sheet Info, fallback ke spreadsheet utama
+      - `gameSheet_(sheetName)`: Get sheet dari game spreadsheet terpisah, auto-create Log_Game jika belum ada
+      - `logGameActivity_()`: Gunakan `gameSheet_('Log_Game')` untuk append row
+      - `getGameProgress_()`: Gunakan `gameSheet_('Log_Game')` untuk baca progres
+      - **Deteksi Sesi TUNDA**: Scan baris terakhir siswa, jika `Status === 'TUNDA'` return `resume_state: {level, soal_ke}`
+      - Track max bintang hanya untuk status `BENAR`/`SALAH` (tidak track TUNDA)
+    - **Frontend - Resume TUNDA `game.js`**:
+      - `loadProgressAndStart()`: Prioritas `resume_state` jika ada untuk level yang dipilih
+      - Jika `resume_state.level === selectedLevel`: langsung mulai dari `resume_state.soal_ke`
+      - Fallback: cari soal berikutnya yang belum dikerjakan seperti biasa
+    - **Bedakan Tombol Tunda vs Keluar**:
+      - **Tombol ⏸ Tunda**: Log status TUNDA, redirect ke `level-select.html` (sesi login aktif)
+      - **Tombol 🚪 Keluar**: Hapus sessionStorage, redirect ke `../index.html` (logout penuh)
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

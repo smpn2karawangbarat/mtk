@@ -4,6 +4,50 @@
 // File terpisah untuk logika game agar Code.js tetap bersih
 // Deploy ke ID yang sama: AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA
 
+// Helper: Get game spreadsheet (pisah dari database utama)
+function getGameSpreadsheet_() {
+  var mainSs = SpreadsheetApp.getActiveSpreadsheet();
+  var infoSheet = mainSs.getSheetByName('Info');
+  
+  // Coba baca Game_Spreadsheet_ID dari sheet Info
+  if (infoSheet) {
+    var data = infoSheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (data[i][0] === 'Game_Spreadsheet_ID' && data[i][1]) {
+        try {
+          return SpreadsheetApp.openById(String(data[i][1]).trim());
+        } catch (e) {
+          // ID tidak valid, fallback ke main
+          Logger.log('Game_Spreadsheet_ID tidak valid: ' + e);
+        }
+      }
+    }
+  }
+  
+  // Fallback: gunakan spreadsheet utama
+  return mainSs;
+}
+
+// Helper: Get sheet dari game spreadsheet
+function gameSheet_(sheetName) {
+  var ss = getGameSpreadsheet_();
+  var sh = ss.getSheetByName(sheetName);
+  
+  // Auto-create Log_Game jika belum ada
+  if (!sh && sheetName === 'Log_Game') {
+    sh = ss.insertSheet(sheetName);
+    sh.getRange('A1:R1').setValues([[
+      'Timestamp', 'Game_Session_ID', 'NIPD', 'Nama_Lengkap', 'Kelas',
+      'Nama_Game', 'Level', 'Soal_Ke', 'Soal', 'Jawaban_Benar',
+      'Jawaban_Siswa', 'Jumlah_Langkah', 'Langkah_Optimal', 'Durasi_Detik',
+      'Hint_Dipakai', 'Status', 'Bintang', 'Log_Pelanggaran'
+    ]]);
+    sh.getRange('A1:R1').setFontWeight('bold');
+  }
+  
+  return sh;
+}
+
 // ---------- LOGIN GAME ----------
 function loginGame_(nipd, pin, gameId) {
   var n = String(nipd).trim(), p = String(pin).trim(), g = String(gameId);
@@ -73,25 +117,8 @@ function logGameActivity_(token, payload) {
   
   var session = JSON.parse(sessionData);
   
-  // Pastikan sheet Log_Game ada
-  var sh = sheet_('Log_Game');
-  if (!sh) {
-    // Buat sheet baru jika belum ada
-    var ss = ss_();
-    sh = ss.insertSheet('Log_Game');
-    
-    // Buat header
-    sh.getRange(1, 1, 1, 18).setValues([[
-      'Timestamp', 'Game_Session_ID', 'NIPD', 'Nama_Lengkap', 'Kelas',
-      'Nama_Game', 'Level', 'Soal_Ke', 'Soal', 'Jawaban_Benar',
-      'Jawaban_Siswa', 'Jumlah_Langkah', 'Langkah_Optimal', 'Durasi_Detik',
-      'Hint_Dipakai', 'Status', 'Bintang', 'Log_Pelanggaran'
-    ]]);
-    
-    // Format header
-    sh.getRange(1, 1, 1, 18).setBackground('#366092')
-      .setFontColor('#FFFFFF').setFontWeight('bold');
-  }
+  // Gunakan game spreadsheet terpisah
+  var sh = gameSheet_('Log_Game');
   
   // Append row
   var row = [
@@ -117,10 +144,7 @@ function logGameActivity_(token, payload) {
   
   sh.appendRow(row);
   
-  return {
-    ok: true,
-    logged_at: ts_()
-  };
+  return { ok: true };
 }
 
 // ---------- GET GAME PROGRESS ----------
@@ -133,7 +157,7 @@ function getGameProgress_(token, gameId) {
   }
   
   var session = JSON.parse(sessionData);
-  var sh = sheet_('Log_Game');
+  var sh = gameSheet_('Log_Game'); // Gunakan game spreadsheet terpisah
   
   if (!sh) {
     return {
@@ -143,8 +167,9 @@ function getGameProgress_(token, gameId) {
         soal_sekarang: 1,
         total_bintang: 0,
         bintang_per_level: [0, 0, 0, 0, 0],
-        soal_per_level: [{}, {}, {}, {}, {}], // Map soal_ke -> max bintang
-        level_selesai: [false, false, false, false, false]
+        soal_per_level: [{}, {}, {}, {}, {}],
+        level_selesai: [false, false, false, false, false],
+        resume_state: null
       }
     };
   }
@@ -153,25 +178,44 @@ function getGameProgress_(token, gameId) {
   var data = sh.getDataRange().getValues();
   var totalBintang = 0;
   var bintangPerLevel = [0, 0, 0, 0, 0];
-  var soalPerLevel = [{}, {}, {}, {}, {}]; // Tracking max bintang per soal
+  var soalPerLevel = [{}, {}, {}, {}, {}];
   var levelSelesai = [false, false, false, false, false];
+  var resumeState = null;
+  var lastRow = null;
   
   // Scan semua data untuk siswa ini
   for (var i = 1; i < data.length; i++) {
     if (data[i][2] === session.nipd && data[i][5] === gameId) {
       var level = Number(data[i][6]) || 1;
       var soalKe = Number(data[i][7]) || 1;
+      var status = String(data[i][15] || '').trim().toUpperCase();
       var bintang = Number(data[i][16]) || 0;
+      
+      // Track baris terakhir untuk deteksi TUNDA
+      lastRow = {
+        level: level,
+        soalKe: soalKe,
+        status: status
+      };
       
       if (level >= 1 && level <= 5) {
         var levelIdx = level - 1;
         
-        // Track max bintang per soal
-        if (!soalPerLevel[levelIdx][soalKe] || soalPerLevel[levelIdx][soalKe] < bintang) {
+        // Hanya track max bintang untuk soal yang selesai (BENAR/SALAH)
+        if ((status === 'BENAR' || status === 'SALAH') && 
+            (!soalPerLevel[levelIdx][soalKe] || soalPerLevel[levelIdx][soalKe] < bintang)) {
           soalPerLevel[levelIdx][soalKe] = bintang;
         }
       }
     }
+  }
+  
+  // Deteksi sesi TUNDA terakhir
+  if (lastRow && lastRow.status === 'TUNDA') {
+    resumeState = {
+      level: lastRow.level,
+      soal_ke: lastRow.soalKe
+    };
   }
   
   // Hitung total bintang per level dan cek level selesai
@@ -231,7 +275,8 @@ function getGameProgress_(token, gameId) {
       total_bintang: totalBintang,
       bintang_per_level: bintangPerLevel,
       soal_per_level: soalPerLevel,
-      level_selesai: levelSelesai
+      level_selesai: levelSelesai,
+      resume_state: resumeState
     }
   };
 }

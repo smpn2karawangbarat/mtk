@@ -77,8 +77,11 @@ async function loadProgressAndStart() {
       // Load selected level from session (dari level-select)
       const selectedLevel = parseInt(sessionStorage.getItem('selected_level') || '1');
       
-      // Cek apakah level yang dipilih valid
-      if (selectedLevel >= 1 && selectedLevel <= 5) {
+      // Prioritas: Jika ada resume_state untuk level ini, gunakan itu
+      if (progress.resume_state && progress.resume_state.level === selectedLevel) {
+        gameState.level = progress.resume_state.level;
+        gameState.soalKe = progress.resume_state.soal_ke;
+      } else if (selectedLevel >= 1 && selectedLevel <= 5) {
         gameState.level = selectedLevel;
         
         // Cari soal berikutnya yang belum dikerjakan di level ini
@@ -159,8 +162,14 @@ function setupEventListeners() {
   
   // Exit button
   document.getElementById('exit-btn').addEventListener('click', () => {
-    if (confirm('Yakin ingin keluar? Progres akan tersimpan.')) {
-      window.location.href = 'level-select.html';
+    if (confirm('Yakin ingin keluar? Sesi login akan dihapus.')) {
+      // Hapus sessionStorage dan kembali ke game hub
+      sessionStorage.removeItem('game_token');
+      sessionStorage.removeItem('game_session_id');
+      sessionStorage.removeItem('game_siswa');
+      sessionStorage.removeItem('game_id');
+      sessionStorage.removeItem('selected_level');
+      window.location.href = '../index.html';
     }
   });
   
@@ -366,12 +375,13 @@ function showHint() {
 
 // Tunda soal
 async function tundaSoal() {
-  if (!confirm('Simpan progres dan keluar?')) return;
+  if (!confirm('Simpan progres dan kembali ke pilihan level?')) return;
   
-  // Log progress
+  // Log progress dengan status TUNDA
   await logActivity('TUNDA', 0);
   
-  window.location.href = '../index.html';
+  // Kembali ke level selection (sesi login tetap aktif)
+  window.location.href = 'level-select.html';
 }
 
 // Check answer

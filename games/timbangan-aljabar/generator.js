@@ -2,6 +2,15 @@
    GENERATOR.JS - Generator Soal Aljabar
    ======================================== */
 
+// Helper: Random non-zero dalam rentang [min, max] (lewati 0)
+function randomNonZero(rand, min, max) {
+  let val = Math.floor(rand() * (max - min + 1)) + min;
+  if (val === 0) {
+    val = rand() > 0.5 ? 1 : -1;
+  }
+  return val;
+}
+
 // Generate soal berdasarkan level
 function generateSoal(level, soalKe = 1) {
   // Seed unik: kombinasi level + soalKe + timestamp + random
@@ -34,7 +43,7 @@ function generateLevel1(rand) {
   
   if (type === 'add') {
     const x = Math.floor(rand() * 20) + 1;
-    const a = Math.floor(rand() * 20) - 10; // -10 to 9
+    const a = randomNonZero(rand, -10, 10); // -10 to 10, skip 0
     const b = x + a;
     return {
       soal: `x ${a >= 0 ? '+ ' + a : '- ' + Math.abs(a)} = ${b}`,
@@ -63,7 +72,7 @@ function generateLevel1(rand) {
 function generateLevel2(rand) {
   const x = Math.floor(rand() * 10) + 1;
   const a = Math.floor(rand() * 4) + 2;
-  const b = Math.floor(rand() * 20) - 10;
+  const b = randomNonZero(rand, -10, 10); // Skip 0
   const c = a * x + b;
   
   return {
@@ -80,7 +89,7 @@ function generateLevel2(rand) {
 function generateLevel3(rand) {
   const x = Math.floor(rand() * 10) + 1;
   const a = -(Math.floor(rand() * 4) + 2); // -2 to -5
-  const b = Math.floor(rand() * 20) + 5;
+  const b = Math.floor(rand() * 15) + 5; // 5 to 19 (always positive, non-zero)
   const c = a * x + b;
   
   return {
@@ -97,7 +106,7 @@ function generateLevel3(rand) {
 function generateLevel4(rand) {
   const a = Math.floor(rand() * 4) + 2;
   const x = (Math.floor(rand() * 10) + 1) * a; // Pastikan habis dibagi
-  const b = Math.floor(rand() * 5) + 1;
+  const b = Math.floor(rand() * 5) + 1; // 1 to 5 (non-zero)
   const c = x/a + b;
   
   return {
@@ -115,11 +124,11 @@ function generateLevel5(rand) {
   const x = Math.floor(rand() * 10) + 1;
   const a = Math.floor(rand() * 4) + 2;
   const c = Math.floor(rand() * (a-1)) + 1;
-  const b = Math.floor(rand() * 10) - 5;
+  const b = randomNonZero(rand, -10, 10); // Skip 0
   const d = a*x + b - c*x;
   
   return {
-    soal: `${a}x ${b >= 0 ? '+' : ''} ${b} = ${c}x ${d >= 0 ? '+' : ''} ${d}`,
+    soal: `${a}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}x ${d >= 0 ? '+ ' + d : '- ' + Math.abs(d)}`,
     x: x,
     kiri: { terms: [{ coef: a, var: 'x' }, { coef: b, var: '' }] },
     kanan: { terms: [{ coef: c, var: 'x' }, { coef: d, var: '' }] },
