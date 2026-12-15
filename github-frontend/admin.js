@@ -220,6 +220,7 @@ function pasangPaket() {
       sel.onchange = function () { A.kode = sel.value; muatMon(); muatRekap(); };
     }
     sel.innerHTML = '';
+    sel.appendChild(h('option', { value: '', text: 'Semua Penilaian' }));
     aktif.forEach(function (p) { sel.appendChild(h('option', { value: p.kode, text: p.nama + ' (' + p.kode + ')' })); });
     sel.value = A.kode;
     if (A.kode !== lama) { muatMon(); muatRekap(); }
@@ -292,12 +293,15 @@ function renderMon() {
   tr.appendChild(h('th', { text: 'Status' }));
   tr.appendChild(thSort('Terakhir aktif', 'detik', A.sortMon, renderMon));
   tr.appendChild(h('th', { text: 'Log' }));
+  tr.appendChild(h('th', { text: 'Aksi' }));
   thead.appendChild(tr);
   table.appendChild(thead);
   var tbody = h('tbody');
   tbody.id = 'm-body';
   rows.forEach(function (r, i) {
     var s = statusMon(r), cls = s === 'Selesai' ? 'ok' : (s === 'Sedang Mengerjakan' ? 'run' : (s === 'Membaca Pembahasan' ? 'read' : 'bad'));
+    var isTerkunci = r.status.indexOf('Terkunci') >= 0;
+    if (isTerkunci) { s = '🔒 Terkunci'; cls = 'bad'; }
     var tr = h('tr');
     tr.appendChild(td(i + 1, 'n')); 
     tr.appendChild(td(r.nama)); 
@@ -309,12 +313,39 @@ function renderMon() {
     tr.appendChild(td(r.heartbeat + (r.detik !== null ? ' (' + formatWaktu(r.detik) + ')' : '')));
     var logCount = r.log_pelanggaran ? r.log_pelanggaran.split('||').length : 0;
     tr.appendChild(td(logCount > 0 ? logCount + ' log' : '-'));
+    
+    // Kolom Aksi: Tombol Unlock jika terkunci
+    var tdAksi = h('td');
+    if (isTerkunci) {
+      var btnUnlock = h('button', { text: '🔓 Unlock', class: 'pri', style: 'font-size:0.85rem;padding:4px 8px' });
+      btnUnlock.onclick = function () { unlockSiswa(r.nipd, r.bagian, r.nama); };
+      tdAksi.appendChild(btnUnlock);
+    } else {
+      tdAksi.textContent = '-';
+    }
+    tr.appendChild(tdAksi);
+    
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
   wrap.appendChild(table);
   
   $('m-info').textContent = 'Hanya siswa yang sudah memulai ujian tampil di sini. Siswa belum mengerjakan lihat di tab Rekap Nilai.';
+}
+
+// ---------- Unlock Siswa Terkunci ----------
+function unlockSiswa(nipd, bagian, nama) {
+  if (!confirm('Unlock ' + nama + ' (NIPD: ' + nipd + ') Bagian ' + bagian + '?\n\nSiswa akan dapat melanjutkan ujian setelah di-unlock.')) return;
+  
+  Toast.info('Sedang unlock siswa...');
+  api({ action: 'unlock_siswa', token: A.token, nipd: nipd, kode: A.kode, bagian: bagian })
+    .then(function (d) {
+      Toast.success('Berhasil unlock ' + d.siswa.nama + ' Bagian ' + d.siswa.bagian);
+      muatMon();
+    })
+    .catch(function (e) {
+      Toast.error('Gagal unlock: ' + e.message);
+    });
 }
 
 // ---------- Rekap Nilai ----------

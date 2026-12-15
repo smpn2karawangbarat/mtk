@@ -466,8 +466,20 @@ function kirimPin() {
       mulaiHb('Sedang Mengerjakan');
       tampilSoal();
     }
-  }).catch(function (e) { $('pin-err').textContent = e.message; })
-    .then(function () { $('pin-ok').disabled = false; });
+  }).catch(function (e) { 
+    var msg = e.message;
+    if (msg.indexOf('TERKUNCI||') === 0) {
+      try {
+        var data = JSON.parse(msg.substring(11));
+        tampilLockScreen(data);
+      } catch (err) {
+        $('pin-err').textContent = 'Ujian terkunci karena pelanggaran. Hubungi guru.';
+      }
+      $('m-pin').classList.remove('on');
+    } else {
+      $('pin-err').textContent = msg;
+    }
+  }).then(function () { $('pin-ok').disabled = false; });
 }
 
 // ========== Heartbeat ==========
@@ -569,8 +581,23 @@ function preventShortcuts(e) {
 function logPelanggaran(jenis) {
   AC.pelanggaran++;
   $('s-ac-txt').textContent = 'Mode Ujian Terpantau Aktif (' + AC.pelanggaran + ' log tercatat)';
-  api({ action: 'log_pelanggaran', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jenis: jenis, soal_ke: S.idx + 1 }).catch(function () {});
-  Toast.warning('Tercatat: Aktivitas ' + jenis.replace(/_/g, ' ') + ' terdeteksi. Log disimpan untuk informasi guru.');
+  api({ action: 'log_pelanggaran', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag, token: S.token, jenis: jenis, soal_ke: S.idx + 1 })
+    .then(function (d) {
+      if (d.terkunci) {
+        nonaktifkanAntiCheat();
+        stopHb();
+        Toast.error('Ujian terkunci karena terlalu banyak pelanggaran. Hubungi guru untuk membuka kunci.');
+        setTimeout(function () { muatDash(); }, 2000);
+      }
+    })
+    .catch(function () {});
+  if (AC.pelanggaran >= 10) {
+    Toast.error('Peringatan: Ujian akan terkunci karena terlalu banyak pelanggaran!');
+  } else if (AC.pelanggaran >= 8) {
+    Toast.warning('Peringatan: ' + (10 - AC.pelanggaran) + ' pelanggaran lagi ujian akan terkunci!');
+  } else {
+    Toast.warning('Tercatat: Aktivitas ' + jenis.replace(/_/g, ' ') + ' terdeteksi. Log disimpan untuk informasi guru.');
+  }
 }
 
 $('b-fs').onclick = function () {
@@ -915,6 +942,49 @@ function pulihGuru() {
   if (!/[?&]mode=guru(&|$)/.test(location.search)) return;
   var t = guruToken();
   if (t) masukGuru(t); else bukaModalGuru();
+}
+
+// ========== Lock Screen (Pelanggaran >= 10) ==========
+function tampilLockScreen(data) {
+  show('v-dash');
+  var box = $('d-bagian');
+  box.innerHTML = '';
+  
+  var card = h('div', { class: 'card', style: 'border:3px solid #dc2626;background:#fef2f2' });
+  
+  var header = h('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:16px' });
+  header.appendChild(h('span', { text: '🔒', style: 'font-size:3rem' }));
+  var headerText = h('div');
+  headerText.appendChild(h('h2', { text: 'Ujian Terkunci', style: 'color:#dc2626;margin:0 0 4px 0' }));
+  headerText.appendChild(h('div', { text: 'Bagian ' + S.bag + ' - ' + S.info.penilaian.nama, style: 'color:#991b1b;font-weight:600' }));
+  header.appendChild(headerText);
+  card.appendChild(header);
+  
+  var msg = h('div', { style: 'background:#fff;border:1px solid #fecaca;border-radius:8px;padding:16px;margin-bottom:16px' });
+  msg.appendChild(h('p', { text: 'Ujian Anda terkunci karena terlalu banyak pelanggaran (' + data.jumlah + ' pelanggaran tercatat).', style: 'margin:0 0 12px 0;font-size:1.05rem;font-weight:600;color:#dc2626' }));
+  msg.appendChild(h('p', { text: 'Aktivitas ujian Anda dimonitoring langsung oleh guru. Silakan tunggu dibukakan kunci oleh guru atau hubungi guru untuk membuka kunci.', style: 'margin:0;color:#991b1b;line-height:1.6' }));
+  card.appendChild(msg);
+  
+  if (data.log && data.log.length > 0) {
+    var logCard = h('div', { style: 'background:#fff;border:1px solid #fecaca;border-radius:8px;padding:16px' });
+    logCard.appendChild(h('h3', { text: 'Detail Pelanggaran (' + data.log.length + ')', style: 'margin:0 0 12px 0;font-size:1rem;color:#dc2626' }));
+    var ul = h('ul', { style: 'margin:0;padding-left:20px;max-height:300px;overflow-y:auto' });
+    data.log.forEach(function (item, i) {
+      var li = h('li', { style: 'margin-bottom:8px;color:#991b1b' });
+      li.appendChild(h('span', { text: (i + 1) + '. ', style: 'font-weight:600' }));
+      li.appendChild(h('span', { text: item.jenis.replace(/_/g, ' ') + ' ', style: 'text-transform:capitalize' }));
+      li.appendChild(h('span', { text: '(' + item.waktu + ')', style: 'font-size:0.85rem;color:#dc2626' }));
+      ul.appendChild(li);
+    });
+    logCard.appendChild(ul);
+    card.appendChild(logCard);
+  }
+  
+  var footer = h('div', { style: 'margin-top:16px;padding-top:16px;border-top:1px solid #fecaca' });
+  footer.appendChild(h('button', { text: '← Kembali ke Dashboard', onclick: function () { muatDash(); } }));
+  card.appendChild(footer);
+  
+  box.appendChild(card);
 }
 
 // ========== Event Handlers ==========

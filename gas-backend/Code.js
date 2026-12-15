@@ -65,6 +65,7 @@ function route_(r) {
   if (a === 'admin_monitor') return adminMonitor_(r.token, r.kode);
   if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
+  if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
   throw new Error('Aksi tidak dikenal: ' + a);
 }
 
@@ -570,6 +571,14 @@ function mulai_(r) {
   var s = siswa_(nipd);
   cekPin_(s, r.pin);
   var hs = hasilSiswa_(nipd, kode);
+  
+  // Cek status terkunci
+  if (hs[bag] && hs[bag].data[11] === 'Terkunci') {
+    var detail = JSON.parse(hs[bag].data[9] || '{}');
+    var pelanggaran = detail.log_pelanggaran || [];
+    throw new Error('TERKUNCI||' + JSON.stringify({ jumlah: pelanggaran.length, log: pelanggaran }));
+  }
+  
   if (bag > 1 && !(hs[bag - 1] && hs[bag - 1].data[11] === 'Selesai')) throw new Error(hs[bag - 1] && hs[bag - 1].data[11] === 'Menunggu Pembahasan' ? 'Buka dan selesaikan pembahasan Bagian ' + (bag - 1) + ' terlebih dahulu (centang 2 kotak konfirmasi).' : 'Selesaikan Bagian ' + (bag - 1) + ' terlebih dahulu.');
   var token = Utilities.getUuid();
   if (hs[bag] && hs[bag].data[11] === 'Menunggu Pembahasan') {
@@ -703,7 +712,7 @@ function logPelanggaran_(r) {
   var pen = penilaian_(r.kode), kode = pen.Kode_Penilaian, nipd = String(r.nipd), bag = Number(r.bagian);
   sesi_(nipd, kode, r.token, bag);
   var s = siswa_(nipd), jenis = String(r.jenis || 'unknown').slice(0, 60), waktu = ts_();
-  var jumlah = 0;
+  var jumlah = 0, terkunci = false;
   kunci_(function () {
     var h = hasilSiswa_(nipd, kode)[bag];
     if (!h || h.data[11] !== 'Berjalan') return;
@@ -714,14 +723,39 @@ function logPelanggaran_(r) {
     arr.push({ jenis: jenis, waktu: waktu });
     detail.log_pelanggaran = arr;
     jumlah = arr.length;
+    
+    // Auto-lock jika pelanggaran >= 10
+    if (jumlah >= 10 && v[11] !== 'Terkunci') {
+      v[11] = 'Terkunci';
+      terkunci = true;
+    }
+    
     var logText = arr.map(function (x) { return x.jenis + '@' + x.waktu; }).join('||');
     while (v.length < 13) v.push('');
     v[9] = JSON.stringify(detail);
     v[12] = logText;
     hasilTulis_(h.row, v);
-    mon_(s, kode, bag, Number(r.soal_ke) || 1, 'Sedang Mengerjakan', logText);
+    mon_(s, kode, bag, Number(r.soal_ke) || 1, terkunci ? 'Terkunci (Pelanggaran)' : 'Sedang Mengerjakan', logText);
   });
-  return { ok: true, jumlah: jumlah };
+  return { ok: true, jumlah: jumlah, terkunci: terkunci };
+}
+
+// ---------- Unlock Siswa (Admin) ----------
+function unlockSiswa_(token, nipd, kode, bagian) {
+  admin_(token);
+  var pen = penilaian_(kode), k = pen.Kode_Penilaian, n = String(nipd), bag = Number(bagian);
+  var hasil = kunci_(function () {
+    var h = hasilSiswa_(n, k)[bag];
+    if (!h) throw new Error('Data pengerjaan tidak ditemukan.');
+    if (h.data[11] !== 'Terkunci') throw new Error('Siswa tidak dalam status terkunci.');
+    var v = h.data.slice();
+    v[11] = 'Berjalan';
+    hasilTulis_(h.row, v);
+    var s = siswa_(n);
+    mon_(s, k, bag, 0, 'Di-unlock oleh Admin');
+    return { nipd: n, nama: s.NAMA, bagian: bag };
+  });
+  return { ok: true, siswa: hasil };
 }
 
 // ---------- Admin ----------
