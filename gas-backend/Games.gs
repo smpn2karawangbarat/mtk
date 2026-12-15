@@ -140,10 +140,11 @@ function getGameProgress_(token, gameId) {
       ok: true,
       progress: {
         level_sekarang: 1,
-        soal_selesai_level_ini: 0,
+        soal_sekarang: 1,
         total_bintang: 0,
-        total_soal_selesai: 0,
-        bintang_per_level: [0, 0, 0, 0, 0]
+        bintang_per_level: [0, 0, 0, 0, 0],
+        soal_per_level: [{}, {}, {}, {}, {}], // Map soal_ke -> max bintang
+        level_selesai: [false, false, false, false, false]
       }
     };
   }
@@ -151,29 +152,74 @@ function getGameProgress_(token, gameId) {
   // Baca data log siswa ini untuk game ini
   var data = sh.getDataRange().getValues();
   var totalBintang = 0;
-  var totalSoal = 0;
   var bintangPerLevel = [0, 0, 0, 0, 0];
-  var levelSekarang = 1;
-  var soalSelesaiLevelIni = 0;
+  var soalPerLevel = [{}, {}, {}, {}, {}]; // Tracking max bintang per soal
+  var levelSelesai = [false, false, false, false, false];
   
+  // Scan semua data untuk siswa ini
   for (var i = 1; i < data.length; i++) {
     if (data[i][2] === session.nipd && data[i][5] === gameId) {
       var level = Number(data[i][6]) || 1;
+      var soalKe = Number(data[i][7]) || 1;
       var bintang = Number(data[i][16]) || 0;
       
-      totalBintang += bintang;
-      totalSoal++;
-      
       if (level >= 1 && level <= 5) {
-        bintangPerLevel[level - 1] += bintang;
+        var levelIdx = level - 1;
+        
+        // Track max bintang per soal
+        if (!soalPerLevel[levelIdx][soalKe] || soalPerLevel[levelIdx][soalKe] < bintang) {
+          soalPerLevel[levelIdx][soalKe] = bintang;
+        }
       }
+    }
+  }
+  
+  // Hitung total bintang per level dan cek level selesai
+  for (var lv = 0; lv < 5; lv++) {
+    var soalMap = soalPerLevel[lv];
+    var totalSoalSelesai = 0;
+    var bintangLevel = 0;
+    
+    for (var s = 1; s <= 10; s++) {
+      if (soalMap[s] !== undefined) {
+        totalSoalSelesai++;
+        bintangLevel += soalMap[s];
+      }
+    }
+    
+    bintangPerLevel[lv] = bintangLevel;
+    totalBintang += bintangLevel;
+    
+    // Level selesai jika 10 soal sudah dikerjakan
+    if (totalSoalSelesai >= 10) {
+      levelSelesai[lv] = true;
+    }
+  }
+  
+  // Tentukan level & soal sekarang (lanjut dari yang terakhir)
+  var levelSekarang = 1;
+  var soalSekarang = 1;
+  
+  for (var lv = 0; lv < 5; lv++) {
+    if (!levelSelesai[lv]) {
+      levelSekarang = lv + 1;
       
-      if (level > levelSekarang) {
-        levelSekarang = level;
-        soalSelesaiLevelIni = 1;
-      } else if (level === levelSekarang) {
-        soalSelesaiLevelIni++;
+      // Cari soal berikutnya yang belum dikerjakan
+      var soalMap = soalPerLevel[lv];
+      for (var s = 1; s <= 10; s++) {
+        if (soalMap[s] === undefined) {
+          soalSekarang = s;
+          break;
+        }
       }
+      break;
+    }
+    
+    // Jika level ini selesai, lanjut ke level berikutnya
+    if (lv === 4) {
+      // Semua level selesai, kembali ke level 1 soal 1 (mode bebas)
+      levelSekarang = 1;
+      soalSekarang = 1;
     }
   }
   
@@ -181,10 +227,11 @@ function getGameProgress_(token, gameId) {
     ok: true,
     progress: {
       level_sekarang: levelSekarang,
-      soal_selesai_level_ini: soalSelesaiLevelIni,
+      soal_sekarang: soalSekarang,
       total_bintang: totalBintang,
-      total_soal_selesai: totalSoal,
-      bintang_per_level: bintangPerLevel
+      bintang_per_level: bintangPerLevel,
+      soal_per_level: soalPerLevel,
+      level_selesai: levelSelesai
     }
   };
 }

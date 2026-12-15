@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pilih Level - Timbangan Aljabar</title>
+  <link rel="stylesheet" href="level-select.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>⚖️ Timbangan Aljabar: Solve It!</h1>
+      <p class="subtitle">Pilih Level untuk Mulai Latihan</p>
+      <div class="student-info">
+        <span id="student-name">👤 Loading...</span>
+        <span id="total-stars">Total: 0/200 ⭐</span>
+      </div>
+    </header>
+
+    <div class="levels-grid">
+      <!-- Level 1 -->
+      <div class="level-card" data-level="1">
+        <div class="level-header">
+          <h2>Level 1</h2>
+          <div class="lock-icon" style="display: none;">🔒</div>
+        </div>
+        <p class="level-desc">Persamaan 1-langkah</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn">Main</button>
+      </div>
+
+      <!-- Level 2 -->
+      <div class="level-card locked" data-level="2">
+        <div class="level-header">
+          <h2>Level 2</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">2-langkah positif/negatif</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 3 -->
+      <div class="level-card locked" data-level="3">
+        <div class="level-header">
+          <h2>Level 3</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Koefisien x negatif</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 4 -->
+      <div class="level-card locked" data-level="4">
+        <div class="level-header">
+          <h2>Level 4</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Bentuk pecahan</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 5 -->
+      <div class="level-card locked" data-level="5">
+        <div class="level-header">
+          <h2>Level 5</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Variabel 2 ruas</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <a href="../index.html" class="back-btn">◀ Kembali ke Game Hub</a>
+    </footer>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script src="level-select.js"></script>
+</body>
+</html>

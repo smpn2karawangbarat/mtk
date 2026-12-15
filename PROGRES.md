@@ -113,6 +113,22 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
     - **Auto-Validasi**: Hapus tombol "Cek Jawaban", validasi otomatis saat `x = konstanta`
     - **Modal Result PhET-style**: Hanya emoji 😊 + bintang ⭐⭐⭐⭐ + tombol "Lanjut →" (hapus detail angka langkah/waktu)
     - **Atribusi PhET**: Tambah teks kecil di `games/index.html` & `games/auth.html` dengan link ke PhET Equality Explorer (target="_blank" rel="noopener")
+  - **2026-12-16 @28**: Fix sinkronisasi progres Log_Game & layar pilih 5 level ala PhET:
+    - **Backend `Games.gs` - `get_game_progress()` rewrite**: 
+      - Tracking akurat per level & per soal (max bintang per soal dari Log_Game)
+      - Return: level_sekarang, soal_sekarang, bintang_per_level[5], soal_per_level[5], level_selesai[5]
+      - Hitung level selesai: 10 soal dikerjakan → level_selesai = true
+      - Tentukan posisi lanjut: level & soal berikutnya yang belum dikerjakan
+    - **Frontend - Level Selection Screen (PhET-style)**:
+      - `level-select.html`: 5 kartu level dengan indikator bintang 0-40⭐ per level, progress bar, lock icon
+      - `level-select.css`: Grid responsive, hover effects, stars bar gradient kuning-emas
+      - `level-select.js`: Load progres dari backend, unlock berurutan (1→2→3→4→5), mode bebas setelah semua level selesai
+      - Validasi klik level terkunci: toast "Selesaikan level sebelumnya terlebih dahulu"
+    - **Frontend - Game Flow Update**:
+      - `auth.js`: Redirect ke `level-select.html` (bukan langsung ke game)
+      - `index.html` → `game.html` (arena game)
+      - `game.js`: Load selected_level dari sessionStorage, hapus fungsi loadProgress, exit button → kembali ke level-select
+    - **Deployment**: Backend versi baru dengan progres tracking akurat
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

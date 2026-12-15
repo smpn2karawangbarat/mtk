@@ -44,11 +44,13 @@ function init() {
     return;
   }
   
+  // Load selected level from session
+  const selectedLevel = parseInt(sessionStorage.getItem('selected_level') || '1');
+  gameState.level = selectedLevel;
+  gameState.soalKe = 1;
+  
   // Setup UI
   document.getElementById('student-name').textContent = `👤 ${gameState.siswa.nama} (${gameState.siswa.kelas})`;
-  
-  // Load progress
-  loadProgress();
   
   // Setup event listeners
   setupEventListeners();
@@ -61,27 +63,6 @@ function init() {
 }
 
 // Load progress from server
-async function loadProgress() {
-  try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'get_game_progress',
-        token: gameState.token,
-        game_id: gameState.gameId
-      })
-    });
-    
-    const data = await response.json();
-    if (data.ok && data.progress) {
-      gameState.level = data.progress.level_sekarang || 1;
-      gameState.soalKe = (data.progress.soal_selesai_level_ini % 10) + 1;
-    }
-  } catch (err) {
-    console.error('Error loading progress:', err);
-  }
-}
-
 // Setup event listeners
 function setupEventListeners() {
   // Operation buttons
@@ -136,7 +117,7 @@ function setupEventListeners() {
   // Exit button
   document.getElementById('exit-btn').addEventListener('click', () => {
     if (confirm('Yakin ingin keluar? Progres akan tersimpan.')) {
-      window.location.href = '../index.html';
+      window.location.href = 'level-select.html';
     }
   });
   

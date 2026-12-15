@@ -150,9 +150,9 @@ document.getElementById('auth-form').addEventListener('submit', async function(e
       sessionStorage.setItem('game_siswa', JSON.stringify(data.siswa));
       sessionStorage.setItem('game_id', gameId);
       
-      // Redirect to game (gunakan kebab-case untuk folder name)
-      const gameFolder = gameId.replace(/_/g, '-'); // timbangan_aljabar → timbangan-aljabar
-      window.location.href = `${gameFolder}/index.html`;
+      // Redirect to level selection (bukan langsung ke game)
+      const gameFolder = gameId.replace(/_/g, '-');
+      window.location.href = `${gameFolder}/level-select.html`;
     } else {
       showError(data.error || 'Login gagal');
       document.querySelector('.btn-primary').disabled = false;
