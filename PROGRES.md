@@ -62,6 +62,7 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
 ## Deployment Log
 - **2026-12-14**: Deploy versi @7 dengan 5 fitur baru (PIN Masuk, Status Badge, Anti-Cheat, Toast/Modal, Tombol Tunda). `clasp deployments` menunjukkan Deployment ID produksi `AKfycbzClBrVkGxshhDF6UF_gwTXeKpVztNfaR-OcJ7trsV1w30XzoAMuswNCBOYyWzjYbJGFA` aktif di versi @7. Working tree clean (tidak ada file uncommitted).
 - **2026-12-15**: Deploy versi @8 - Fix Status sheet: (1) Header menggunakan underscore (`Nama_Lengkap`, `Kode_Penilaian`, `Info_Status`) untuk konsistensi dengan sheet lain, (2) Badge Status sekarang muncul untuk semua paket termasuk yang terkunci, (3) Update `KANON_` array dengan header baru. Database rebuilt dengan header baru.
+- **2026-12-15**: Deploy versi @9 - Admin dashboard improvements: (1) Format "Terakhir aktif" dari detik ke format readable (hari/jam/menit), (2) Sorting pada kolom penting di Live Monitoring (Nama, Kelas, Ruang, Bagian, Soal ke, Terakhir aktif) dan Rekap Nilai (NIPD, Nama, Kelas, Ruang, Nilai Akhir), (3) Kolom "Log" di Live Monitoring menampilkan jumlah pelanggaran anti-cheat. Backend `adminMonitor_()` mengirim `log_pelanggaran`.
 
 ## Tugas berikutnya
 ### Frontend GitHub (`github-frontend/`)

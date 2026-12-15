@@ -84,7 +84,7 @@ td.n,th.n{text-align:right}
         <button id="m-muat">Muat ulang</button>
       </div>
       <div class="stats" id="m-stats"></div>
-      <div class="wrap"><table><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Ruang</th><th class="n">Bagian</th><th class="n">Soal ke</th><th>Status</th><th>Terakhir aktif</th></tr></thead><tbody id="m-body"></tbody></table></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Ruang</th><th class="n">Bagian</th><th class="n">Soal ke</th><th>Status</th><th>Terakhir aktif</th><th>Log</th></tr></thead><tbody id="m-body"></tbody></table></div>
       <p class="mut" id="m-info"></p>
     </div>
 
@@ -120,7 +120,7 @@ function gasCall(req) {
 
 /* Penilaian MTK Online - Frontend admin (GitHub Pages) */
 
-var A = { token: '', kelas: [], mon: [], rekap: [], kode: '', timer: null, tab: 'mon' };
+var A = { token: '', kelas: [], mon: [], rekap: [], kode: '', timer: null, tab: 'mon', sortMon: { col: '', asc: true }, sortRekap: { col: '', asc: true } };
 var $ = function (id) { return document.getElementById(id); };
 
 // ========== Toast & Modal ==========
@@ -237,6 +237,50 @@ function uniq(arr) {
 
 function stat(label, val) { return h('div', { class: 'stat' }, [h('b', { text: val }), h('span', { class: 'mut', text: label })]); }
 
+// Format waktu dari detik ke format readable
+function formatWaktu(detik) {
+  if (detik === null || detik === undefined) return '';
+  if (detik < 60) return detik + ' dtk lalu';
+  var menit = Math.floor(detik / 60);
+  if (menit < 60) return menit + ' mnt lalu';
+  var jam = Math.floor(menit / 60);
+  var sisaMenit = menit % 60;
+  if (jam < 24) return jam + ' jam ' + (sisaMenit > 0 ? sisaMenit + ' mnt ' : '') + 'lalu';
+  var hari = Math.floor(jam / 24);
+  var sisaJam = jam % 24;
+  return hari + ' hari ' + (sisaJam > 0 ? sisaJam + ' jam ' : '') + 'lalu';
+}
+
+// Sorting helper
+function sortBy(arr, col, asc) {
+  return arr.slice().sort(function (a, b) {
+    var valA = a[col], valB = b[col];
+    if (valA === null || valA === undefined) return 1;
+    if (valB === null || valB === undefined) return -1;
+    if (typeof valA === 'number' && typeof valB === 'number') return asc ? valA - valB : valB - valA;
+    var strA = String(valA).toLowerCase(), strB = String(valB).toLowerCase();
+    if (strA < strB) return asc ? -1 : 1;
+    if (strA > strB) return asc ? 1 : -1;
+    return 0;
+  });
+}
+
+function thSort(text, col, sortState, renderFn) {
+  var th = h('th', { text: text });
+  th.style.cursor = 'pointer';
+  th.onclick = function () {
+    sortState.asc = sortState.col === col ? !sortState.asc : true;
+    sortState.col = col;
+    renderFn();
+  };
+  if (sortState.col === col) {
+    var arrow = h('span', { text: sortState.asc ? ' ▲' : ' ▼' });
+    arrow.style.fontSize = '0.7rem';
+    th.appendChild(arrow);
+  }
+  return th;
+}
+
 // ---------- Login ----------
 function masuk() {
   var pin = $('pin').value.trim();
@@ -340,20 +384,53 @@ function renderMon() {
   var rows = A.mon.filter(function (r) {
     return (!kls || r.kls === kls) && (!rg || r.ruang === rg) && (!st || statusMon(r) === st);
   });
+  
+  // Apply sorting
+  if (A.sortMon.col) rows = sortBy(rows, A.sortMon.col, A.sortMon.asc);
+  
   var cnt = { 'Sedang Mengerjakan': 0, 'Membaca Pembahasan': 0, 'Selesai': 0, 'Tidak aktif': 0 };
   rows.forEach(function (r) { cnt[statusMon(r)] = (cnt[statusMon(r)] || 0) + 1; });
   var box = $('m-stats'); box.innerHTML = '';
   box.appendChild(stat('Tampil', rows.length));
   ST_MON.forEach(function (s) { box.appendChild(stat(s, cnt[s] || 0)); });
-  var tb = $('m-body'); tb.innerHTML = '';
+  
+  // Rebuild table with sortable headers
+  var wrap = $('m-body').parentNode.parentNode;
+  wrap.innerHTML = '';
+  var table = h('table');
+  var thead = h('thead');
+  var tr = h('tr');
+  tr.appendChild(h('th', { text: 'No' }));
+  tr.appendChild(thSort('Nama', 'nama', A.sortMon, renderMon));
+  tr.appendChild(thSort('Kelas', 'kls', A.sortMon, renderMon));
+  tr.appendChild(thSort('Ruang', 'ruang', A.sortMon, renderMon));
+  tr.appendChild(thSort('Bagian', 'bagian', A.sortMon, renderMon));
+  tr.appendChild(thSort('Soal ke', 'soal_ke', A.sortMon, renderMon));
+  tr.appendChild(h('th', { text: 'Status' }));
+  tr.appendChild(thSort('Terakhir aktif', 'detik', A.sortMon, renderMon));
+  tr.appendChild(h('th', { text: 'Log' }));
+  thead.appendChild(tr);
+  table.appendChild(thead);
+  var tbody = h('tbody');
+  tbody.id = 'm-body';
   rows.forEach(function (r, i) {
     var s = statusMon(r), cls = s === 'Selesai' ? 'ok' : (s === 'Sedang Mengerjakan' ? 'run' : (s === 'Membaca Pembahasan' ? 'read' : 'bad'));
     var tr = h('tr');
-    tr.appendChild(td(i + 1, 'n')); tr.appendChild(td(r.nama)); tr.appendChild(td(r.kls)); tr.appendChild(td(r.ruang));
-    tr.appendChild(td(r.bagian, 'n')); tr.appendChild(td(r.soal_ke, 'n')); tr.appendChild(pill(s, cls));
-    tr.appendChild(td(r.heartbeat + (r.detik !== null ? ' (' + r.detik + ' dtk lalu)' : '')));
-    tb.appendChild(tr);
+    tr.appendChild(td(i + 1, 'n')); 
+    tr.appendChild(td(r.nama)); 
+    tr.appendChild(td(r.kls)); 
+    tr.appendChild(td(r.ruang));
+    tr.appendChild(td(r.bagian, 'n')); 
+    tr.appendChild(td(r.soal_ke, 'n')); 
+    tr.appendChild(pill(s, cls));
+    tr.appendChild(td(r.heartbeat + (r.detik !== null ? ' (' + formatWaktu(r.detik) + ')' : '')));
+    var logCount = r.log_pelanggaran ? r.log_pelanggaran.split('||').length : 0;
+    tr.appendChild(td(logCount > 0 ? logCount + ' log' : '-'));
+    tbody.appendChild(tr);
   });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  
   $('m-info').textContent = 'Hanya siswa yang sudah memulai ujian tampil di sini. Siswa belum mengerjakan lihat di tab Rekap Nilai.';
 }
 
@@ -384,6 +461,10 @@ function fmt(v) { return v === null || v === undefined ? '' : v; }
 
 function renderRekap() {
   var rows = rekapFiltered();
+  
+  // Apply sorting
+  if (A.sortRekap.col) rows = sortBy(rows, A.sortRekap.col, A.sortRekap.asc);
+  
   var sel = rows.filter(function (r) { return r.status === 'Sudah Selesai'; });
   var bel = rows.filter(function (r) { return r.status === 'Belum Mengerjakan'; }).length;
   var rata = sel.length ? Math.round(sel.reduce(function (a, r) { return a + r.nilai_akhir; }, 0) / sel.length * 100) / 100 : '-';
@@ -393,17 +474,45 @@ function renderRekap() {
   box.appendChild(stat('Belum selesai', rows.length - sel.length - bel));
   box.appendChild(stat('Belum mengerjakan', bel));
   box.appendChild(stat('Rata-rata (selesai)', rata));
-  var tb = $('r-body'); tb.innerHTML = '';
+  
+  // Rebuild table with sortable headers
+  var wrap = $('r-body').parentNode.parentNode;
+  wrap.innerHTML = '';
+  var table = h('table');
+  var thead = h('thead');
+  var tr = h('tr');
+  tr.appendChild(h('th', { text: 'No' }));
+  tr.appendChild(thSort('NIPD', 'nipd', A.sortRekap, renderRekap));
+  tr.appendChild(thSort('Nama', 'nama', A.sortRekap, renderRekap));
+  tr.appendChild(thSort('Kelas', 'kls', A.sortRekap, renderRekap));
+  tr.appendChild(thSort('Ruang', 'ruang', A.sortRekap, renderRekap));
+  for (var i = 1; i <= (A.nb || 4); i++) {
+    tr.appendChild(h('th', { text: 'Bagian ' + i, class: 'n' }));
+  }
+  tr.appendChild(thSort('Nilai Akhir', 'nilai_akhir', A.sortRekap, renderRekap));
+  tr.appendChild(h('th', { text: 'Status' }));
+  tr.appendChild(h('th', { text: 'Waktu' }));
+  thead.appendChild(tr);
+  table.appendChild(thead);
+  var tbody = h('tbody');
+  tbody.id = 'r-body';
   rows.forEach(function (r, i) {
     var cls = r.status === 'Sudah Selesai' ? 'ok' : (r.status === 'Belum Selesai' ? 'read' : 'off');
     var tr = h('tr');
-    tr.appendChild(td(i + 1, 'n')); tr.appendChild(td(r.nipd)); tr.appendChild(td(r.nama)); tr.appendChild(td(r.kls)); tr.appendChild(td(r.ruang));
-    for (var j = 0; j < 4; j++) tr.appendChild(td(fmt(r.bagian[j]), 'n'));
+    tr.appendChild(td(i + 1, 'n')); 
+    tr.appendChild(td(r.nipd)); 
+    tr.appendChild(td(r.nama)); 
+    tr.appendChild(td(r.kls)); 
+    tr.appendChild(td(r.ruang));
+    for (var j = 0; j < (A.nb || 4); j++) tr.appendChild(td(fmt(r.bagian[j]), 'n'));
     tr.appendChild(td(fmt(r.nilai_akhir), 'n'));
     tr.appendChild(pill(r.status, cls));
     tr.appendChild(td(r.status_waktu));
-    tb.appendChild(tr);
+    tbody.appendChild(tr);
   });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  
   $('r-info').textContent = 'Nilai akhir = rata-rata ' + (A.nb || 4) + ' bagian. Bagian yang belum selesai dihitung 0.';
 }
 

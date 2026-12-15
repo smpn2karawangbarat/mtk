@@ -798,8 +798,9 @@ function adminMonitor_(token, kode) {
   var rows = v.filter(function (r) { return r[0] !== '' && (!kode || r[4] === kode); }).map(function (r) {
     var t = new Date(String(r[8]).replace(' ', 'T') + '+07:00').getTime();
     var detik = isNaN(t) ? null : Math.max(0, Math.round((now - t) / 1000));
+    var log = r[9] || '';
     return { nipd: r[0], nama: r[1], kls: r[2], ruang: r[3], bagian: Number(r[5]) || 0, soal_ke: Number(r[6]) || 0,
-      status: r[7], heartbeat: r[8], detik: detik };
+      status: r[7], heartbeat: r[8], detik: detik, log_pelanggaran: log };
   });
   return { ok: true, server_time: ts_(), rows: rows };
 }
