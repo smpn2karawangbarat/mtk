@@ -106,7 +106,11 @@ function updateLevelCards() {
       card.classList.remove('locked');
       lockIcon.style.display = 'none';
       playBtn.disabled = false;
-      playBtn.textContent = allLevelsCompleted ? 'Main Ulang / Perbaiki \u2B50' : 'Main';
+      // Sedang berjalan: sebagian soal dikerjakan, atau terakhir di-Tunda
+      const jumlah = Object.keys(gameProgress.soal_per_level[levelIdx] || {}).length;
+      const ditunda = gameProgress.resume_state && gameProgress.resume_state.level === level;
+      playBtn.textContent = ditunda || (jumlah > 0 && jumlah < 10) ? 'Lanjutkan Main'
+        : allLevelsCompleted ? 'Main Ulang / Perbaiki \u2B50' : 'Main';
     } else {
       card.classList.add('locked');
       lockIcon.style.display = 'block';

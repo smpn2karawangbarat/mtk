@@ -550,3 +550,12 @@ body {
 .exit-btn { padding: 8px 24px; }
 .modal-content { padding: 24px; }
 .result-icon { margin-bottom: 8px; }
+
+/* Hasil langkah terakhir & tombol Lanjut */
+[hidden] { display: none !important; }
+.step-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.step-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.step-eq { font-family: 'Courier New', monospace; font-size: 1.1rem; font-weight: bold; color: var(--primary-dark); background: #ffffff; padding: 3px 8px; border-radius: 8px; box-shadow: 0 1px 4px var(--shadow); white-space: nowrap; }
+.next-btn { margin-top: 8px; padding: 10px 32px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.apply-btn:disabled, .ctrl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.modal { cursor: pointer; }

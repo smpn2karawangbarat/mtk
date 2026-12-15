@@ -24,7 +24,10 @@ let gameState = {
   violations: [],
   selectedOp: '+',
   currentValue: 1,
-  isX: false
+  isX: false,
+  solved: false,
+  logPromise: null,
+  popupTimer: null
 };
 
 // Audio context
@@ -91,8 +94,10 @@ async function loadProgressAndStart() {
         const levelIdx = selectedLevel - 1;
         const soalMap = progress.soal_per_level[levelIdx] || {};
         
+        // Semua level tamat (mode ulang): mulai dari No. 1
+        const allDone = progress.level_selesai.every(Boolean);
         let nextSoal = 1;
-        for (let s = 1; s <= 10; s++) {
+        for (let s = 1; !allDone && s <= 10; s++) {
           if (soalMap[s] === undefined) {
             nextSoal = s;
             break;
@@ -164,8 +169,9 @@ function setupEventListeners() {
   document.getElementById('tunda-btn').addEventListener('click', tundaSoal);
   
   // Exit button
-  document.getElementById('exit-btn').addEventListener('click', () => {
+  document.getElementById('exit-btn').addEventListener('click', async () => {
     if (confirm('Yakin ingin keluar? Sesi login akan dihapus.')) {
+      await gameState.logPromise; // jangan putus penyimpanan nilai
       // Hapus sessionStorage dan kembali ke game hub
       sessionStorage.removeItem('game_token');
       sessionStorage.removeItem('game_session_id');
@@ -178,6 +184,9 @@ function setupEventListeners() {
   
   // Next button in modal
   document.getElementById('next-btn').addEventListener('click', nextSoal);
+  
+  // Tap di mana saja menutup popup perayaan
+  document.getElementById('result-modal').addEventListener('click', closePopup);
 }
 
 // Update value display
@@ -205,7 +214,7 @@ function updateValueDisplay() {
 // Start soal
 function startSoal(isRefresh) {
   // Generate soal dengan seed unik (level + soalKe akan dikombinasi dengan timestamp di generator)
-  gameState.currentSoal = generateSoal(gameState.level, gameState.soalKe);
+  gameState.currentSoal = generateUniqueSoal();
   gameState.currentState = {
     kiri: JSON.parse(JSON.stringify(gameState.currentSoal.kiri)),
     kanan: JSON.parse(JSON.stringify(gameState.currentSoal.kanan)),
@@ -223,6 +232,8 @@ function startSoal(isRefresh) {
   // Kuota refresh hanya direset saat pindah soal
   if (!isRefresh) gameState.refreshCount = 0;
   gameState.violations = [];
+  gameState.logPromise = null;
+  setSolved(false);
   
   // Update UI
   updateUI();
@@ -236,6 +247,7 @@ function updateUI() {
   
   updateTimbangan(gameState.currentState);
   updateHistory();
+  updateStepRow();
   updateUndoButton();
 }
 
@@ -252,6 +264,48 @@ function updateHistory() {
   });
   
   historyList.scrollTop = historyList.scrollHeight;
+}
+
+// Buat soal yang belum pernah muncul (riwayat disimpan di perangkat ini)
+function generateUniqueSoal() {
+  const key = `ta_soal_${gameState.siswa.nipd}_${gameState.level}`;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+  
+  let soal = generateSoal(gameState.level, gameState.soalKe);
+  for (let i = 0; i < 200 && seen.includes(soal.soal); i++) {
+    soal = generateSoal(gameState.level, gameState.soalKe);
+  }
+  
+  seen = seen.filter(s => s !== soal.soal).concat(soal.soal).slice(-80);
+  try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
+  return soal;
+}
+
+// Hasil langkah terakhir di bawah kotak soal
+function updateStepRow() {
+  const row = document.getElementById('step-row');
+  const n = gameState.history.length - 1;
+  row.hidden = n < 1;
+  if (n < 1) return;
+  
+  const [aksi, hasil] = gameState.history[n].description.split(', menghasilkan: ');
+  row.innerHTML = `<span class="step-label">Hasil Langkah ${n}: ${aksi}:</span> <span class="step-eq">${hasil.replace(/<\/?code>/g, '')}</span>`;
+}
+
+// Setelah x ditemukan: kunci operasi dan tampilkan tombol Lanjut
+function setSolved(solved) {
+  gameState.solved = solved;
+  ['apply-btn', 'refresh-btn', 'hint-btn'].forEach(id => {
+    document.getElementById(id).disabled = solved;
+  });
+  document.getElementById('next-btn').hidden = !solved;
+  if (solved) document.getElementById('undo-btn').disabled = true;
+}
+
+function closePopup() {
+  clearTimeout(gameState.popupTimer);
+  document.getElementById('result-modal').classList.remove('show');
 }
 
 // Update undo button
@@ -322,10 +376,11 @@ function applyOperationHandler() {
 // Format step description
 function formatStepDescription(op, value, isX, newState) {
   const opName = { '+': 'Tambah', '-': 'Kurang', '×': 'Kali', '÷': 'Bagi' }[op];
-  const val = isX ? value + 'x' : value;
+  const val = isX ? termsToString([{ coef: value, var: 'x' }]) : value;
+  const verb = { Tambah: 'ditambah', Kurang: 'dikurang', Kali: 'dikali', Bagi: 'dibagi' }[opName];
   const leftStr = termsToString(newState.kiri.terms);
   const rightStr = termsToString(newState.kanan.terms);
-  return `${opName} ${val}: <code>${leftStr} = ${rightStr}</code>`;
+  return `Kedua ruas ${verb} ${val}, menghasilkan: <code>${leftStr} = ${rightStr}</code>`;
 }
 
 // Undo step
@@ -379,6 +434,12 @@ function showHint() {
 
 // Tunda soal
 async function tundaSoal() {
+  // Soal sudah selesai: cukup tunggu nilai tersimpan, tanpa catatan TUNDA
+  if (gameState.solved) {
+    if (await gameState.logPromise) window.location.href = 'level-select.html';
+    else showToast('Nilai belum tersimpan. Periksa koneksi.');
+    return;
+  }
   if (!confirm('Simpan progres dan kembali ke pilihan level?')) return;
   
   // Log progress dengan status TUNDA; tetap di arena jika gagal
@@ -427,9 +488,11 @@ async function checkAnswer() {
   }
   
   // Popup tampil dulu, pencatatan berjalan di belakang
+  setSolved(true);
   showResultModal(benar, bintang, durasi, optimal);
-  logActivity(benar ? 'BENAR' : 'SALAH', bintang).then(ok => {
+  gameState.logPromise = logActivity(benar ? 'BENAR' : 'SALAH', bintang).then(ok => {
     if (!ok) showToast('Nilai belum tersimpan. Periksa koneksi.');
+    return ok;
   });
   
   if (benar) {
@@ -490,11 +553,13 @@ function showResultModal(benar, bintang, durasi, optimal) {
   }
   
   modal.classList.add('show');
+  clearTimeout(gameState.popupTimer);
+  gameState.popupTimer = setTimeout(closePopup, 1200);
 }
 
 // Next soal
-function nextSoal() {
-  document.getElementById('result-modal').classList.remove('show');
+async function nextSoal() {
+  closePopup();
   
   gameState.soalKe++;
   if (gameState.soalKe > 10) {
@@ -502,6 +567,7 @@ function nextSoal() {
     gameState.level++;
     
     if (gameState.level > 5) {
+      await gameState.logPromise;
       alert('Selamat! Kamu sudah menyelesaikan semua level!');
       window.location.href = '../index.html';
       return;
@@ -514,7 +580,7 @@ function nextSoal() {
 // Timer
 function updateTimer() {
   setInterval(() => {
-    if (!gameState.startTime) return;
+    if (!gameState.startTime || gameState.solved) return;
     
     const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
     const minutes = Math.floor(elapsed / 60);
