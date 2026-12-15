@@ -315,7 +315,7 @@ function siswaInfo_(nipd, kode) {
   var hs = hasilSiswa_(nipd, pen.Kode_Penilaian), st = [];
   for (var b = 1; b <= nb; b++) {
     var h = hs[b], sel = h && h.data[11] === 'Selesai', mnt = h && h.data[11] === 'Menunggu Pembahasan';
-    st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : (mnt ? 'Menunggu Pembahasan' : 'Berjalan')), skor: (sel || mnt) ? Number(h.data[8]) : null });
+    st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : (mnt ? 'Menunggu Pembahasan' : 'Berjalan')), skor: (sel || mnt) ? parseSkor_(h.data[8]) : null });
   }
   var statusInfo = statusSiswa_(nipd, pen.Kode_Penilaian);
   return { ok: true, siswa: { nipd: String(s.NIPD), nama: s.NAMA, nisn: s.NISN, kls: s.KLS, ruang: s.RUANG, no_peserta: s['NO-PESERTA'] },

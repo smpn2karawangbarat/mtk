@@ -432,7 +432,8 @@ function muatDash() {
       var lbl = b.status === 'Selesai' ? 'Lihat Pembahasan' : (isWajibBaca ? 'Buka Pembahasan →' : (b.status === 'Berjalan' ? 'Lanjutkan' : 'Mulai'));
       var btn = h('button', { class: 'pri', text: lbl, onclick: function () { mintaPin(b.bagian); } });
       btn.disabled = !prevOk;
-      var ket = b.status === 'Selesai' ? 'Skor ' + b.skor : (isWajibBaca ? 'Wajib Baca Pembahasan' : b.status);
+      var skorText = (typeof b.skor === 'number' && !isNaN(b.skor)) ? b.skor.toFixed(2) : '0';
+      var ket = b.status === 'Selesai' ? 'Skor ' + skorText : (isWajibBaca ? 'Wajib Baca Pembahasan' : b.status);
       var badgeClass = 'badge' + (b.status === 'Selesai' ? ' ok' : (isWajibBaca ? ' warn' : ''));
       
       // Info tambahan jika ada nilai tapi belum centang pembahasan
@@ -501,98 +502,72 @@ function tampilSertifikat(data) {
   var box = $('d-bagian');
   box.innerHTML = '';
   
-  // Container sertifikat dengan border ganda
+  // Container sertifikat dengan border ganda tipis
   var sertifikat = h('div', { 
     id: 'sertifikat-container',
-    style: 'max-width:800px;margin:0 auto;background:#fff;padding:20px;border:4px solid #16a34a;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.15)'
+    style: 'max-width:800px;margin:0 auto;background:#fffef5;padding:24px;border:3px solid #16a34a;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)'
   });
   
-  // Inner border (emas)
+  // Inner border (emas tipis)
   var innerBorder = h('div', { 
-    style: 'border:2px solid #ca8a04;padding:32px;border-radius:8px;background:#fefce8'
+    style: 'border:2px solid #ca8a04;padding:40px;border-radius:6px;background:#fff'
   });
   
-  // Header dengan ikon MATEMATIKA (SVG inline)
-  var header = h('div', { style: 'text-align:center;margin-bottom:24px' });
+  // Emblem medali SVG minimalis (satu lencana hijau-emas dengan π di tengah)
+  var header = h('div', { style: 'text-align:center;margin-bottom:28px' });
   
-  // SVG Ornamen Matematika Atas
-  var svgOrnamen = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgOrnamen.setAttribute('width', '100%');
-  svgOrnamen.setAttribute('height', '60');
-  svgOrnamen.setAttribute('viewBox', '0 0 400 60');
-  svgOrnamen.setAttribute('style', 'margin-bottom:16px');
-  svgOrnamen.innerHTML = '<text x="50" y="40" font-size="32" fill="#166534" font-weight="bold">π</text>' +
-    '<text x="100" y="40" font-size="28" fill="#15803d">√x</text>' +
-    '<polygon points="150,15 165,45 135,45" fill="none" stroke="#166534" stroke-width="2"/>' +
-    '<line x1="195" y1="20" x2="195" y2="45" stroke="#ca8a04" stroke-width="2"/>' +
-    '<line x1="190" y1="25" x2="200" y2="25" stroke="#ca8a04" stroke-width="2"/>' +
-    '<line x1="190" y1="40" x2="200" y2="40" stroke="#ca8a04" stroke-width="2"/>' +
-    '<text x="230" y="40" font-size="32" fill="#b45309" font-weight="bold">∑</text>' +
-    '<path d="M 280 20 Q 290 30 280 40" fill="none" stroke="#166534" stroke-width="2"/>' +
-    '<circle cx="310" cy="30" r="12" fill="#fbbf24"/>' +
-    '<path d="M 310 20 L 310 32 M 310 32 L 318 32" stroke="#b45309" stroke-width="2" fill="none"/>' +
-    '<text x="340" y="40" font-size="28" fill="#15803d" font-weight="bold">🏆</text>';
-  header.appendChild(svgOrnamen);
+  var emblem = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  emblem.setAttribute('width', '80');
+  emblem.setAttribute('height', '80');
+  emblem.setAttribute('viewBox', '0 0 80 80');
+  emblem.setAttribute('style', 'margin:0 auto 16px;display:block');
+  emblem.innerHTML = 
+    '<circle cx="40" cy="40" r="36" fill="none" stroke="#ca8a04" stroke-width="3"/>' +
+    '<circle cx="40" cy="40" r="30" fill="#16a34a"/>' +
+    '<text x="40" y="52" font-size="28" fill="#fff" font-weight="bold" text-anchor="middle">π</text>';
+  header.appendChild(emblem);
   
-  header.appendChild(h('h1', { text: 'Sertifikat Penghargaan', style: 'color:#166534;margin:0 0 8px 0;font-size:2rem;font-weight:800' }));
-  header.appendChild(h('p', { text: 'Diberikan sebagai apresiasi atas penyelesaian', style: 'color:#65a30d;margin:0;font-size:1rem' }));
-  header.appendChild(h('p', { text: data.penilaian.nama + ' kepada', style: 'color:#65a30d;margin:0;font-size:1rem;font-weight:600' }));
+  header.appendChild(h('h1', { text: 'Sertifikat Penghargaan', style: 'color:#166534;margin:0 0 8px 0;font-size:1.9rem;font-weight:700;letter-spacing:-0.5px' }));
+  header.appendChild(h('p', { text: 'Diberikan sebagai apresiasi atas penyelesaian ' + data.penilaian.nama, style: 'color:#65a30d;margin:0;font-size:0.95rem' }));
   innerBorder.appendChild(header);
   
-  // Nama siswa (highlight)
-  var namaSiswa = h('div', { style: 'text-align:center;margin:24px 0;padding:16px;background:#fef3c7;border-radius:8px;border:2px solid #fbbf24' });
-  namaSiswa.appendChild(h('h2', { text: data.siswa.nama, style: 'color:#b45309;margin:0 0 4px 0;font-size:1.8rem;font-weight:800;text-transform:uppercase' }));
-  namaSiswa.appendChild(h('p', { text: 'Kelas ' + data.siswa.kelas, style: 'color:#92400e;margin:0;font-size:1.1rem;font-weight:600' }));
+  // Nama siswa (tegas, tanpa blok kuning mencolok)
+  var namaSiswa = h('div', { style: 'text-align:center;margin:24px 0;padding:16px 20px;border-bottom:2px solid #d4d4d8' });
+  namaSiswa.appendChild(h('h2', { text: data.siswa.nama, style: 'color:#1c2433;margin:0 0 6px 0;font-size:1.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.5px' }));
+  namaSiswa.appendChild(h('p', { text: 'Kelas ' + data.siswa.kelas + ' • SMPN 2 Karawang Barat', style: 'color:#667085;margin:0;font-size:1rem;font-weight:500' }));
   innerBorder.appendChild(namaSiswa);
   
-  // Materi
-  var materiBox = h('div', { style: 'margin:20px 0;padding:16px;background:#fff;border-radius:8px;border:1px solid #d4d4d8' });
-  materiBox.appendChild(h('h3', { text: 'Materi:', style: 'color:#166534;margin:0 0 8px 0;font-size:1rem;font-weight:700' }));
-  materiBox.appendChild(h('p', { text: data.penilaian.materi, style: 'color:#3f3f46;margin:0;line-height:1.6' }));
+  // Materi (lebih ringkas)
+  var materiBox = h('div', { style: 'margin:20px 0;padding:14px 18px;background:#f9fafb;border-left:4px solid #16a34a;border-radius:4px' });
+  materiBox.appendChild(h('div', { text: 'Materi: ' + data.penilaian.materi, style: 'color:#374151;font-size:0.9rem;line-height:1.5' }));
   innerBorder.appendChild(materiBox);
   
-  // Rincian Nilai Per Bagian
-  var nilaiBox = h('div', { style: 'margin:20px 0' });
-  nilaiBox.appendChild(h('h3', { text: 'Rincian Nilai Per Bagian:', style: 'color:#166534;margin:0 0 12px 0;font-size:1rem;font-weight:700' }));
+  // Rincian Nilai Per Bagian - GRID 2x2
+  var nilaiBox = h('div', { style: 'margin:24px 0' });
+  nilaiBox.appendChild(h('h3', { text: 'Rincian Nilai:', style: 'color:#166534;margin:0 0 12px 0;font-size:0.95rem;font-weight:600;text-align:center' }));
   
-  var bagianGrid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px' });
+  var bagianGrid = h('div', { style: 'display:grid;grid-template-columns:repeat(2,1fr);gap:10px' });
   data.hasil.bagian.forEach(function (b) {
-    var bagianCard = h('div', { style: 'background:#f0fdf4;border:2px solid #16a34a;border-radius:8px;padding:12px;text-align:center' });
-    bagianCard.appendChild(h('div', { text: 'Bagian ' + b.bagian, style: 'font-weight:600;color:#166534;margin-bottom:4px' }));
+    var bagianCard = h('div', { style: 'background:#f0fdf4;border:1.5px solid #16a34a;border-radius:6px;padding:14px;text-align:center' });
+    bagianCard.appendChild(h('div', { text: 'Bagian ' + b.bagian, style: 'font-weight:600;color:#166534;font-size:0.85rem;margin-bottom:6px' }));
     var skorFormatted = typeof b.skor === 'number' ? b.skor.toFixed(2) : '0.00';
-    bagianCard.appendChild(h('div', { text: skorFormatted, style: 'font-size:1.5rem;font-weight:800;color:#15803d' }));
+    bagianCard.appendChild(h('div', { text: skorFormatted, style: 'font-size:1.4rem;font-weight:800;color:#15803d' }));
     bagianGrid.appendChild(bagianCard);
   });
   nilaiBox.appendChild(bagianGrid);
   innerBorder.appendChild(nilaiBox);
   
-  // Skor Akhir & Predikat
-  var hasilAkhir = h('div', { style: 'margin:24px 0;padding:20px;background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);border-radius:12px;border:3px solid #f59e0b;text-align:center' });
-  hasilAkhir.appendChild(h('div', { text: 'Skor Akhir', style: 'color:#92400e;font-weight:600;margin-bottom:8px' }));
+  // Skor Akhir & Predikat (proporsional)
+  var hasilAkhir = h('div', { style: 'margin:24px 0;padding:18px 20px;background:#fefce8;border-radius:8px;border:2px solid #ca8a04;text-align:center' });
   var nilaiFormatted = typeof data.hasil.nilai_akhir === 'number' ? data.hasil.nilai_akhir.toFixed(2) : '0.00';
-  hasilAkhir.appendChild(h('div', { text: nilaiFormatted + '/100', style: 'font-size:2.5rem;font-weight:800;color:#b45309;margin-bottom:12px' }));
-  hasilAkhir.appendChild(h('div', { text: 'Predikat: ' + data.hasil.predikat, style: 'font-size:1.3rem;font-weight:700;color:#78350f' }));
+  hasilAkhir.appendChild(h('div', { text: 'Skor Akhir: ' + nilaiFormatted + '/100', style: 'font-size:1.8rem;font-weight:800;color:#b45309;margin-bottom:6px' }));
+  hasilAkhir.appendChild(h('div', { text: 'Predikat: ' + data.hasil.predikat, style: 'font-size:1.1rem;font-weight:600;color:#78350f' }));
   innerBorder.appendChild(hasilAkhir);
   
-  // Tanggal & Pesan
-  var footer = h('div', { style: 'text-align:center;margin-top:24px;padding-top:20px;border-top:2px solid #ca8a04' });
-  footer.appendChild(h('p', { text: 'Tanggal: ' + data.hasil.tanggal_selesai, style: 'color:#65a30d;margin:0 0 12px 0;font-weight:600' }));
-  footer.appendChild(h('p', { text: 'Terima kasih sudah belajar dengan tekun. Terus semangat!', style: 'color:#854d0e;margin:0;font-size:1.05rem;font-weight:600;font-style:italic' }));
-  
-  // SVG Ornamen Matematika Bawah
-  var svgBawah = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgBawah.setAttribute('width', '100%');
-  svgBawah.setAttribute('height', '40');
-  svgBawah.setAttribute('viewBox', '0 0 300 40');
-  svgBawah.setAttribute('style', 'margin-top:12px');
-  svgBawah.innerHTML = '<text x="50" y="25" font-size="20" fill="#b45309">∞</text>' +
-    '<text x="90" y="25" font-size="20" fill="#166534">≠</text>' +
-    '<text x="130" y="25" font-size="20" fill="#ca8a04">≈</text>' +
-    '<text x="170" y="25" font-size="20" fill="#15803d">∫</text>' +
-    '<text x="210" y="25" font-size="20" fill="#b45309">∑</text>' +
-    '<text x="250" y="25" font-size="20" fill="#166534">∆</text>';
-  footer.appendChild(svgBawah);
-  
+  // Footer sederhana
+  var footer = h('div', { style: 'text-align:center;margin-top:28px;padding-top:16px;border-top:1px solid #e5e7eb' });
+  footer.appendChild(h('p', { text: 'Tanggal: ' + data.hasil.tanggal_selesai, style: 'color:#667085;margin:0 0 8px 0;font-size:0.85rem' }));
+  footer.appendChild(h('p', { text: 'SMPN 2 Karawang Barat • Terverifikasi Sistem', style: 'color:#9ca3af;margin:0;font-size:0.75rem;font-weight:500' }));
   innerBorder.appendChild(footer);
   
   sertifikat.appendChild(innerBorder);
@@ -607,7 +582,7 @@ function tampilSertifikat(data) {
   var btnCetak = h('button', { 
     class: 'pri', 
     text: '🖨️ Cetak / Simpan Sertifikat',
-    style: 'background:#dc2626;padding:16px',
+    style: 'background:#16a34a;padding:16px',
     onclick: function () { window.print(); }
   });
   
