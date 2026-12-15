@@ -558,4 +558,14 @@ body {
 .step-eq { font-family: 'Courier New', monospace; font-size: 1.1rem; font-weight: bold; color: var(--primary-dark); background: #ffffff; padding: 3px 8px; border-radius: 8px; box-shadow: 0 1px 4px var(--shadow); white-space: nowrap; }
 .next-btn { margin-top: 8px; padding: 10px 32px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
 .apply-btn:disabled, .ctrl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Modal selesai level */
+#level-modal .modal-content { width: 90%; max-width: 360px; }
+#level-modal h2 { font-size: 1.5rem; margin-bottom: 12px; }
+#level-note { margin: 0 0 16px; font-size: 0.95rem; line-height: 1.4; color: var(--text-muted); }
+#level-note:empty { display: none; }
+.modal-btn + .modal-btn { margin-top: 10px; }
+.modal-btn.secondary { background: #e5e7eb; color: #374151; }
+.modal-btn.secondary:hover { background: #d1d5db; }
+.modal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .modal { cursor: pointer; }

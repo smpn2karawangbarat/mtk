@@ -27,7 +27,9 @@ let gameState = {
   isX: false,
   solved: false,
   logPromise: null,
-  popupTimer: null
+  popupTimer: null,
+  saveResult: null,
+  bintangSoal: [{}, {}, {}, {}, {}] // bintang terbaik tiap soal per level
 };
 
 // Audio context
@@ -79,6 +81,7 @@ async function loadProgressAndStart() {
     
     if (data.ok && data.progress) {
       const progress = data.progress;
+      gameState.bintangSoal = progress.soal_per_level;
       
       // Load selected level from session (dari level-select)
       const selectedLevel = parseInt(sessionStorage.getItem('selected_level') || '1');
@@ -184,6 +187,11 @@ function setupEventListeners() {
   
   // Next button in modal
   document.getElementById('next-btn').addEventListener('click', nextSoal);
+  
+  document.getElementById('level-next-btn').addEventListener('click', startNextLevel);
+  document.getElementById('level-menu-btn').addEventListener('click', () => {
+    window.location.href = 'level-select.html';
+  });
   
   // Tap di mana saja menutup popup perayaan
   document.getElementById('result-modal').addEventListener('click', closePopup);
@@ -490,7 +498,10 @@ async function checkAnswer() {
   // Popup tampil dulu, pencatatan berjalan di belakang
   setSolved(true);
   showResultModal(benar, bintang, durasi, optimal);
-  gameState.logPromise = logActivity(benar ? 'BENAR' : 'SALAH', bintang).then(ok => {
+  const terbaik = gameState.bintangSoal[gameState.level - 1];
+  terbaik[gameState.soalKe] = Math.max(terbaik[gameState.soalKe] || 0, bintang);
+  gameState.saveResult = () => logActivity(benar ? 'BENAR' : 'SALAH', bintang);
+  gameState.logPromise = gameState.saveResult().then(ok => {
     if (!ok) showToast('Nilai belum tersimpan. Periksa koneksi.');
     return ok;
   });
@@ -561,19 +572,52 @@ function showResultModal(benar, bintang, durasi, optimal) {
 async function nextSoal() {
   closePopup();
   
-  gameState.soalKe++;
-  if (gameState.soalKe > 10) {
-    gameState.soalKe = 1;
-    gameState.level++;
-    
-    if (gameState.level > 5) {
-      await gameState.logPromise;
-      alert('Selamat! Kamu sudah menyelesaikan semua level!');
-      window.location.href = '../index.html';
-      return;
-    }
+  if (gameState.soalKe >= 10) {
+    await finishLevel();
+    return;
   }
   
+  gameState.soalKe++;
+  startSoal();
+}
+
+// Ringkasan setelah Soal 10
+async function finishLevel() {
+  const btn = document.getElementById('next-btn');
+  btn.disabled = true;
+  let tersimpan = await gameState.logPromise;
+  if (!tersimpan) {
+    gameState.logPromise = gameState.saveResult();
+    tersimpan = await gameState.logPromise;
+  }
+  btn.disabled = false;
+  if (!tersimpan) {
+    showToast('Nilai belum tersimpan. Periksa koneksi lalu tekan Lanjut lagi.');
+    return;
+  }
+  
+  const level = gameState.level;
+  const total = Object.values(gameState.bintangSoal[level - 1]).reduce((a, b) => a + b, 0);
+  const terakhir = level === 5;
+  
+  document.getElementById('level-title').textContent = `\uD83C\uDF89 Selamat! Level ${level} Selesai!`;
+  document.getElementById('level-total').textContent = `${total}/40 \u2B50`;
+  document.getElementById('level-note').textContent = terakhir
+    ? 'Semua level tamat! Mode Bebas Pilih Level sudah terbuka untuk memperbaiki bintangmu.'
+    : '';
+  const lanjut = document.getElementById('level-next-btn');
+  lanjut.hidden = terakhir;
+  lanjut.textContent = `Lanjut ke Level ${level + 1} \u2192`;
+  const menu = document.getElementById('level-menu-btn');
+  menu.className = terakhir ? 'modal-btn' : 'modal-btn secondary';
+  document.getElementById('level-modal').classList.add('show');
+}
+
+function startNextLevel() {
+  document.getElementById('level-modal').classList.remove('show');
+  gameState.level++;
+  gameState.soalKe = 1;
+  sessionStorage.setItem('selected_level', gameState.level);
   startSoal();
 }
 
