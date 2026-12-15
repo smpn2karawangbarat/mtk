@@ -83,6 +83,19 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
   - **2026-12-15 @25**: Fix routing URL game & link dashboard:
     - **`games/auth.js`**: Fix redirect URL setelah login - convert underscore ke kebab-case (`timbangan_aljabar` → `timbangan-aljabar`) agar match dengan nama folder fisik di GitHub Pages.
     - **`games/index.html`**: Fix link "Kembali ke Dashboard Ujian" dari `../` menjadi `../github-frontend/` agar mengarah ke halaman ujian yang benar.
+  - **2026-12-15 @26**: Redesain timbangan ala PhET, perbaiki tombol Terapkan, & atur posisi Tunda/Keluar:
+    - **Bug Fix `game.js`**: Perbaiki infinite loop pada fungsi `applyOperation()` - rename handler menjadi `applyOperationHandler()` untuk menghindari konflik nama dengan fungsi dari `generator.js`. Tombol "Terapkan ke Kedua Ruas" sekarang berfungsi dengan benar.
+    - **Redesain UI PhET-style `index.html`**: 
+      - Operations panel: 4 tombol ikon operasi sejajar dalam 1 baris horizontal (tidak turun ke baris kedua di HP), stepper vertikal kompak, tombol "Terapkan" jelas.
+      - Header: Pindahkan tombol "⏸ Tunda" ke posisi paling atas (gantikan Keluar).
+      - Footer: Pindahkan tombol "🚪 Keluar" ke bagian paling bawah (exit-container dengan border-top).
+    - **CSS `game.css`**: 
+      - `.op-row` dengan flex horizontal untuk operasi + stepper + apply button.
+      - `.op-buttons` nowrap untuk 4 tombol sejajar.
+      - `.tunda-btn` styling kuning warning di header.
+      - `.exit-container` & `.exit-btn` di bawah dengan border separator.
+      - Value stepper vertikal kompak dengan `.value-type-toggle` clickable.
+    - **Visual Timbangan `timbangan.js`**: Format display dengan emoji indikator 🟦 untuk variabel x (kotak biru) dan 🟨 untuk konstanta (koin kuning), animasi confetti lebih banyak (30 partikel), balance text "⬆ SEIMBANG" atau "⚠ TIDAK SEIMBANG".
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

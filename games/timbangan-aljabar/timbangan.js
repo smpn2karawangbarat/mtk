@@ -1,5 +1,5 @@
 /* ========================================
-   TIMBANGAN.JS - Visualisasi Timbangan SVG
+   TIMBANGAN.JS - Visualisasi Timbangan SVG (PhET Style)
    ======================================== */
 
 // Update timbangan display
@@ -9,9 +9,9 @@ function updateTimbangan(state) {
   const beam = document.getElementById('beam');
   const balanceText = document.getElementById('balance-text');
   
-  // Update text
-  const leftStr = termsToString(state.kiri.terms);
-  const rightStr = termsToString(state.kanan.terms);
+  // Update text dengan styling PhET
+  const leftStr = formatTermsForDisplay(state.kiri.terms);
+  const rightStr = formatTermsForDisplay(state.kanan.terms);
   
   leftText.textContent = leftStr;
   rightText.textContent = rightStr;
@@ -21,22 +21,54 @@ function updateTimbangan(state) {
   const rightVal = evaluateTerms(state.kanan.terms, state.x);
   
   const diff = leftVal - rightVal;
-  const tilt = Math.max(-15, Math.min(15, diff * 2)); // Max tilt ±15 degrees
+  const tilt = Math.max(-10, Math.min(10, diff * 1.5)); // Max tilt ±10 degrees
   
   beam.style.transform = `rotate(${tilt}deg)`;
   beam.style.transformOrigin = '400px 200px';
   
-  // Update balance text
+  // Update balance text & arrow
   if (Math.abs(diff) < 0.001) {
-    balanceText.textContent = 'SEIMBANG ✓';
+    balanceText.textContent = '⬆ SEIMBANG';
     balanceText.setAttribute('fill', '#16a34a');
-  } else if (diff > 0) {
-    balanceText.textContent = 'KIRI LEBIH BERAT';
-    balanceText.setAttribute('fill', '#dc2626');
   } else {
-    balanceText.textContent = 'KANAN LEBIH BERAT';
-    balanceText.setAttribute('fill', '#dc2626');
+    balanceText.textContent = '⚠ TIDAK SEIMBANG';
+    balanceText.setAttribute('fill', '#ef4444');
   }
+}
+
+// Format terms untuk display (dengan visual kotak & lingkaran)
+function formatTermsForDisplay(terms) {
+  if (!terms || terms.length === 0) return '0';
+  
+  let parts = [];
+  
+  for (let i = 0; i < terms.length; i++) {
+    const t = terms[i];
+    if (t.coef === 0) continue;
+    
+    let str = '';
+    
+    if (t.var === 'x') {
+      // Variabel x (kotak biru)
+      if (Math.abs(t.coef) === 1) {
+        str = t.coef === 1 ? 'x' : '-x';
+      } else {
+        str = t.coef + 'x';
+      }
+      str = '🟦' + str; // Indikator kotak biru
+    } else {
+      // Konstanta (koin kuning)
+      str = '🟨' + t.coef;
+    }
+    
+    if (i > 0 && t.coef > 0) {
+      str = '+' + str;
+    }
+    
+    parts.push(str);
+  }
+  
+  return parts.join(' ') || '0';
 }
 
 // Evaluate terms with x value (for visualization only)
@@ -55,18 +87,18 @@ function animateCelebration() {
   const svg = document.getElementById('timbangan-svg');
   
   // Create confetti elements
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 30; i++) {
     const confetti = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    confetti.setAttribute('r', '5');
+    confetti.setAttribute('r', Math.random() * 5 + 3);
     confetti.setAttribute('cx', 200 + Math.random() * 400);
     confetti.setAttribute('cy', '100');
-    confetti.setAttribute('fill', ['#ec4899', '#fbbf24', '#3b82f6', '#10b981'][Math.floor(Math.random() * 4)]);
+    confetti.setAttribute('fill', ['#ec4899', '#fbbf24', '#3b82f6', '#10b981', '#8b5cf6'][Math.floor(Math.random() * 5)]);
     
     svg.appendChild(confetti);
     
     // Animate
     const duration = 1000 + Math.random() * 500;
-    const endX = Number(confetti.getAttribute('cx')) + (Math.random() - 0.5) * 100;
+    const endX = Number(confetti.getAttribute('cx')) + (Math.random() - 0.5) * 150;
     const endY = 350 + Math.random() * 50;
     
     confetti.style.transition = `all ${duration}ms ease-out`;
@@ -84,10 +116,10 @@ function animateCelebration() {
   
   // Beam bounce
   const beam = document.getElementById('beam');
-  beam.style.transition = 'transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55)';
+  beam.style.transition = 'transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55)';
   beam.style.transform = 'scale(1.1) rotate(0deg)';
   
   setTimeout(() => {
     beam.style.transform = 'scale(1) rotate(0deg)';
-  }, 300);
+  }, 400);
 }

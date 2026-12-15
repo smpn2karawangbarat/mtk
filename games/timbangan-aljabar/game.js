@@ -121,7 +121,7 @@ function setupEventListeners() {
   });
   
   // Apply button
-  document.getElementById('apply-btn').addEventListener('click', applyOperation);
+  document.getElementById('apply-btn').addEventListener('click', applyOperationHandler);
   
   // Control buttons
   document.getElementById('undo-btn').addEventListener('click', undoStep);
@@ -216,7 +216,7 @@ function updateUndoButton() {
 }
 
 // Apply operation
-function applyOperation() {
+function applyOperationHandler() {
   const op = gameState.selectedOp;
   const value = gameState.currentValue;
   const isX = gameState.isX;
@@ -232,7 +232,7 @@ function applyOperation() {
     return;
   }
   
-  // Apply
+  // Apply operation using generator function
   const newState = applyOperation(gameState.currentState, op, value, isX);
   
   if (!newState) {
