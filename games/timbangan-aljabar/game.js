@@ -96,16 +96,20 @@ function setupEventListeners() {
   
   // Value stepper
   document.getElementById('value-down').addEventListener('click', () => {
-    if (gameState.currentValue > 1) {
+    // Rentang: -10 sampai +10 (lewati 0)
+    if (gameState.currentValue > -10) {
       gameState.currentValue--;
+      if (gameState.currentValue === 0) gameState.currentValue = -1; // Skip 0
       updateValueDisplay();
       playSound(392, 30);
     }
   });
   
   document.getElementById('value-up').addEventListener('click', () => {
+    // Rentang: -10 sampai +10 (lewati 0)
     if (gameState.currentValue < 10) {
       gameState.currentValue++;
+      if (gameState.currentValue === 0) gameState.currentValue = 1; // Skip 0
       updateValueDisplay();
       playSound(523, 30);
     }
@@ -128,7 +132,6 @@ function setupEventListeners() {
   document.getElementById('refresh-btn').addEventListener('click', refreshSoal);
   document.getElementById('hint-btn').addEventListener('click', showHint);
   document.getElementById('tunda-btn').addEventListener('click', tundaSoal);
-  document.getElementById('check-btn').addEventListener('click', checkAnswer);
   
   // Exit button
   document.getElementById('exit-btn').addEventListener('click', () => {
@@ -147,7 +150,14 @@ function updateValueDisplay() {
   const type = document.getElementById('value-type');
   
   if (gameState.isX && (gameState.selectedOp === '+' || gameState.selectedOp === '-')) {
-    display.textContent = gameState.currentValue + 'x';
+    // Format standar: -x atau x (bukan -1x atau 1x)
+    if (gameState.currentValue === 1) {
+      display.textContent = 'x';
+    } else if (gameState.currentValue === -1) {
+      display.textContent = '-x';
+    } else {
+      display.textContent = gameState.currentValue + 'x';
+    }
     type.textContent = 'variabel';
   } else {
     display.textContent = gameState.currentValue;
@@ -425,25 +435,16 @@ async function logActivity(status, bintang) {
 function showResultModal(benar, bintang, durasi, optimal) {
   const modal = document.getElementById('result-modal');
   const icon = document.getElementById('result-icon');
-  const title = document.getElementById('result-title');
   const stars = document.getElementById('result-stars');
-  const stepsTaken = document.getElementById('steps-taken');
-  const stepsOptimal = document.getElementById('steps-optimal');
-  const timeTaken = document.getElementById('time-taken');
   
+  // PhET style: hanya emoji wajah ceria + bintang
   if (benar) {
-    icon.textContent = bintang >= 3 ? '🎉' : bintang >= 2 ? '👍' : '✓';
-    title.textContent = 'Jawaban Benar!';
+    icon.textContent = '😊'; // Wajah ceria kartun
     stars.textContent = '⭐'.repeat(bintang) + '☆'.repeat(4 - bintang);
   } else {
     icon.textContent = '😢';
-    title.textContent = 'Jawaban Salah';
     stars.textContent = '☆☆☆☆';
   }
-  
-  stepsTaken.textContent = gameState.stepCount;
-  stepsOptimal.textContent = optimal;
-  timeTaken.textContent = durasi;
   
   modal.classList.add('show');
 }

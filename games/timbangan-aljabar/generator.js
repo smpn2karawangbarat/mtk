@@ -31,10 +31,10 @@ function generateLevel1(rand) {
   
   if (type === 'add') {
     const x = Math.floor(rand() * 20) + 1;
-    const a = Math.floor(rand() * 20) - 10;
+    const a = Math.floor(rand() * 20) - 10; // -10 to 9
     const b = x + a;
     return {
-      soal: `x ${a >= 0 ? '+' : ''} ${a} = ${b}`,
+      soal: `x ${a >= 0 ? '+ ' + a : '- ' + Math.abs(a)} = ${b}`,
       x: x,
       kiri: { terms: [{ coef: 1, var: 'x' }, { coef: a, var: '' }] },
       kanan: { terms: [{ coef: b, var: '' }] },
@@ -56,46 +56,32 @@ function generateLevel1(rand) {
   }
 }
 
-// Level 2: Bilangan negatif
+// Level 2: 2-langkah dengan bilangan positif/negatif (ax + b = c)
 function generateLevel2(rand) {
-  const type = rand() > 0.5 ? 'sub' : 'negmult';
-  
-  if (type === 'sub') {
-    const x = Math.floor(rand() * 15) + 1;
-    const a = Math.floor(rand() * 20) + 10;
-    const b = x - a;
-    return {
-      soal: `x - ${a} = ${b}`,
-      x: x,
-      kiri: { terms: [{ coef: 1, var: 'x' }, { coef: -a, var: '' }] },
-      kanan: { terms: [{ coef: b, var: '' }] },
-      langkahOptimal: 1,
-      targetWaktu: 40
-    };
-  } else {
-    const x = Math.floor(rand() * 10) + 1;
-    const a = -(Math.floor(rand() * 5) + 1);
-    const b = a * x;
-    return {
-      soal: `${a}x = ${b}`,
-      x: x,
-      kiri: { terms: [{ coef: a, var: 'x' }] },
-      kanan: { terms: [{ coef: b, var: '' }] },
-      langkahOptimal: 1,
-      targetWaktu: 40
-    };
-  }
-}
-
-// Level 3: 2-langkah (ax + b = c)
-function generateLevel3(rand) {
   const x = Math.floor(rand() * 10) + 1;
   const a = Math.floor(rand() * 4) + 2;
   const b = Math.floor(rand() * 20) - 10;
   const c = a * x + b;
   
   return {
-    soal: `${a}x ${b >= 0 ? '+' : ''} ${b} = ${c}`,
+    soal: `${a}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}`,
+    x: x,
+    kiri: { terms: [{ coef: a, var: 'x' }, { coef: b, var: '' }] },
+    kanan: { terms: [{ coef: c, var: '' }] },
+    langkahOptimal: 2,
+    targetWaktu: 40
+  };
+}
+
+// Level 3: 2-langkah dengan koefisien x negatif (-ax + b = c)
+function generateLevel3(rand) {
+  const x = Math.floor(rand() * 10) + 1;
+  const a = -(Math.floor(rand() * 4) + 2); // -2 to -5
+  const b = Math.floor(rand() * 20) + 5;
+  const c = a * x + b;
+  
+  return {
+    soal: `${a}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}`,
     x: x,
     kiri: { terms: [{ coef: a, var: 'x' }, { coef: b, var: '' }] },
     kanan: { terms: [{ coef: c, var: '' }] },
@@ -112,7 +98,7 @@ function generateLevel4(rand) {
   const c = x/a + b;
   
   return {
-    soal: `x/${a} ${b >= 0 ? '+' : ''} ${b} = ${c}`,
+    soal: `x/${a} ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}`,
     x: x,
     kiri: { terms: [{ coef: 1/a, var: 'x' }, { coef: b, var: '' }] },
     kanan: { terms: [{ coef: c, var: '' }] },
@@ -139,7 +125,7 @@ function generateLevel5(rand) {
   };
 }
 
-// Format terms ke string untuk display
+// Format terms ke string untuk display (format aljabar standar)
 function termsToString(terms) {
   if (!terms || terms.length === 0) return '0';
   
@@ -152,8 +138,11 @@ function termsToString(terms) {
     let str = '';
     
     if (t.var === 'x') {
-      if (Math.abs(t.coef) === 1) {
-        str = t.coef === 1 ? 'x' : '-x';
+      // Format standar: hilangkan angka 1 di depan x
+      if (t.coef === 1) {
+        str = 'x';
+      } else if (t.coef === -1) {
+        str = '-x';
       } else {
         str = t.coef + 'x';
       }
@@ -161,8 +150,11 @@ function termsToString(terms) {
       str = String(t.coef);
     }
     
+    // Tambah tanda + untuk term positif setelah term pertama
     if (i > 0 && t.coef > 0) {
-      str = '+' + str;
+      str = '+ ' + str;
+    } else if (i > 0 && t.coef < 0) {
+      str = '- ' + Math.abs(t.coef) + (t.var === 'x' ? 'x' : '');
     }
     
     result.push(str);

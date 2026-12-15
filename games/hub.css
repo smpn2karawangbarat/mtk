@@ -76,6 +76,23 @@ body {
   color: var(--text-muted);
 }
 
+.attribution {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 10px;
+  font-style: italic;
+}
+
+.attribution a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.attribution a:hover {
+  text-decoration: underline;
+}
+
 /* Controls */
 .controls {
   display: flex;

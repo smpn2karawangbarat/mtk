@@ -96,6 +96,23 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
       - `.exit-container` & `.exit-btn` di bawah dengan border separator.
       - Value stepper vertikal kompak dengan `.value-type-toggle` clickable.
     - **Visual Timbangan `timbangan.js`**: Format display dengan emoji indikator 🟦 untuk variabel x (kotak biru) dan 🟨 untuk konstanta (koin kuning), animasi confetti lebih banyak (30 partikel), balance text "⬆ SEIMBANG" atau "⚠ TIDAK SEIMBANG".
+  - **2026-12-16 @27**: Update generator PhET akurat, stepper -10..10, auto-validasi, & UI feedback sederhana:
+    - **Generator `generator.js`**: 
+      - Level 1: x+a=b atau ax=b (a,b kecil positif/negatif)
+      - Level 2: 2-langkah positif/negatif ax+b=c
+      - Level 3: Koefisien x negatif -ax+b=c
+      - Level 4: Pecahan x/a+b=c
+      - Level 5: Variabel 2 ruas ax+b=cx+d (tetap)
+      - Format aljabar standar: `x` atau `-x` (bukan `1x` atau `-1x`)
+      - `termsToString()` improved dengan spasi dan format `+ a` / `- a`
+    - **Stepper Operasi `game.js`**: 
+      - Rentang nilai: **-10 sampai +10** (lewati 0)
+      - Untuk +/-: angka (-10..10) dan variabel (-10x..10x, format -x/x untuk ±1x)
+      - Untuk ×/÷: hanya angka (-10..10, lewati 0)
+      - `updateValueDisplay()` format standar: -x, x (bukan -1x, 1x)
+    - **Auto-Validasi**: Hapus tombol "Cek Jawaban", validasi otomatis saat `x = konstanta`
+    - **Modal Result PhET-style**: Hanya emoji 😊 + bintang ⭐⭐⭐⭐ + tombol "Lanjut →" (hapus detail angka langkah/waktu)
+    - **Atribusi PhET**: Tambah teks kecil di `games/index.html` & `games/auth.html` dengan link ke PhET Equality Explorer (target="_blank" rel="noopener")
 
 ## Update Fitur Kedepan
 - **Pembatasan maksimal pelanggaran anti-cheat**: Misal 5 kali pelanggaran → ujian otomatis terkunci, dan Guru/Admin dapat membuka kunci dari dashboard. (Saat ini anti-cheat hanya merekam log sebagai informasi, tidak mengunci siswa.)

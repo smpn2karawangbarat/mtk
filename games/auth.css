@@ -67,6 +67,23 @@ body {
   font-size: 1rem;
 }
 
+.attribution {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-top: 8px;
+  font-style: italic;
+}
+
+.attribution a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.attribution a:hover {
+  text-decoration: underline;
+}
+
 /* Form */
 .form-group {
   margin-bottom: 20px;
