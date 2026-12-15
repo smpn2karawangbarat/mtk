@@ -199,6 +199,7 @@ function bukaApp() {
     pasangPaket();
     isiSelect($('m-kls'), A.kelas, 'Semua kelas');
     isiSelect($('r-kls'), A.kelas, 'Semua kelas');
+    muatLockConfig(); // Load lock config
     muatMon();
     muatRekap();
     aturTimer();
@@ -540,6 +541,59 @@ function exportXls() {
   XLSX.utils.book_append_sheet(wb, ws, 'Rekap Nilai');
   XLSX.writeFile(wb, namaFile('xlsx'));
   Toast.success('File Excel berhasil diunduh!');
+}
+
+// ---------- Lock Config Control ----------
+function muatLockConfig() {
+  api({ action: 'config' }).then(function (c) {
+    if (!c.lock_config) return;
+    var lc = c.lock_config;
+    $('lock-toggle').checked = lc.lock_enabled;
+    $('autounlock-toggle').checked = lc.auto_unlock_enabled;
+    $('waktu-autounlock').value = lc.waktu_auto_unlock || 5;
+    updateLockStatus();
+  }).catch(function (e) {
+    Toast.error('Gagal memuat config: ' + e.message);
+  });
+}
+
+function updateLockStatus() {
+  var lockEnabled = $('lock-toggle').checked;
+  var autoUnlockEnabled = $('autounlock-toggle').checked;
+  $('autounlock-wrap').style.display = lockEnabled ? 'block' : 'none';
+  
+  var statusText = '';
+  if (lockEnabled) {
+    if (autoUnlockEnabled) {
+      statusText = '🛡️ Lock Aktif • Auto-Unlock Aktif (Lock 1-3: ' + $('waktu-autounlock').value + ' menit, Lock 4+: Manual)';
+    } else {
+      statusText = '🛡️ Lock Aktif • Auto-Unlock Off (Semua unlock manual)';
+    }
+  } else {
+    statusText = 'ℹ️ Lock Off (Hanya monitoring aktivitas)';
+  }
+  $('lock-status-text').textContent = statusText;
+}
+
+function simpanLockConfig() {
+  var lockValue = $('lock-toggle').checked ? 'On' : 'Off';
+  var autoUnlockValue = $('autounlock-toggle').checked ? 'On' : 'Off';
+  var waktu = parseInt($('waktu-autounlock').value, 10) || 5;
+  
+  if (waktu < 1 || waktu > 60) {
+    Toast.warning('Waktu auto-unlock harus antara 1-60 menit.');
+    return;
+  }
+  
+  $('btn-simpan-lock').disabled = true;
+  api({ action: 'update_config_lock', token: A.token, lock: lockValue, auto_unlock: autoUnlockValue, waktu: String(waktu) + ' Menit' }).then(function (d) {
+    Toast.success('Pengaturan Lock berhasil disimpan!');
+    updateLockStatus();
+  }).catch(function (e) {
+    Toast.error('Gagal menyimpan: ' + e.message);
+  }).then(function () {
+    $('btn-simpan-lock').disabled = false;
+  });
 }
 
 // ---------- Pasang event ----------

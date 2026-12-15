@@ -413,6 +413,32 @@ function muatDash() {
       });
     }
     
+    // Info Lock Config (dari global config)
+    if (CFG && CFG.lock_config) {
+      var lc = CFG.lock_config;
+      if (lc.lock_enabled) {
+        var lockMsg = '';
+        if (lc.auto_unlock_enabled) {
+          lockMsg = 'Mode Pengawas Aktif: Pelanggaran bertahap (6×, +4×, +2×) akan mengunci ujian selama ' + lc.waktu_auto_unlock + ' menit. Penguncian ke-4 (+2×) dan seterusnya hanya dapat dibuka manual oleh Guru.';
+        } else {
+          lockMsg = 'Mode Pengawas Aktif: Pelanggaran bertahap (6×, +4×, +2×) akan mengunci ujian dan hanya dapat dibuka oleh Guru/Admin.';
+        }
+        var lockBanner = h('div', { class: 'card', style: 'background:#f0f9ff;border:2px solid #3b82f6;margin-bottom:16px' });
+        lockBanner.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px' }, [
+          h('span', { text: '🛡️', style: 'font-size:1.5rem' }),
+          h('div', { text: lockMsg, style: 'color:#1e40af;line-height:1.5;font-size:0.95rem' })
+        ]));
+        box.appendChild(lockBanner);
+      } else {
+        var monitorBanner = h('div', { class: 'card', style: 'background:#f0fdf4;border:1px solid #86efac;margin-bottom:16px' });
+        monitorBanner.appendChild(h('div', { style: 'display:flex;align-items:center;gap:8px' }, [
+          h('span', { text: 'ℹ️', style: 'font-size:1.3rem' }),
+          h('div', { text: 'Mode Pemantauan Aktivitas Aktif (aktivitas pindah tab tetap tercatat di laporan guru).', style: 'color:#166534;font-size:0.9rem' })
+        ]));
+        box.appendChild(monitorBanner);
+      }
+    }
+    
     var needsPembahasan = d.bagian.some(function (b) { return b.status === 'Menunggu Pembahasan'; });
     if (needsPembahasan) {
       box.appendChild(h('div', { class: 'card', style: 'background:#fffbea;border:2px solid #f59e0b;margin-bottom:16px' }, [
@@ -1143,7 +1169,12 @@ function tampilLockScreen(data) {
   
   var msg = h('div', { style: 'background:#fff;border:1px solid #fecaca;border-radius:8px;padding:16px;margin-bottom:16px' });
   msg.appendChild(h('p', { text: 'Ujian Anda terkunci karena terlalu banyak pelanggaran (' + data.jumlah + ' pelanggaran tercatat).', style: 'margin:0 0 12px 0;font-size:1.05rem;font-weight:600;color:#dc2626' }));
-  msg.appendChild(h('p', { text: 'Aktivitas ujian Anda dimonitoring langsung oleh guru. Silakan tunggu dibukakan kunci oleh guru atau hubungi guru untuk membuka kunci.', style: 'margin:0;color:#991b1b;line-height:1.6' }));
+  
+  // Cek auto-unlock
+  var lockInfo = h('div', { id: 'lock-info', style: 'margin:12px 0' });
+  msg.appendChild(lockInfo);
+  
+  msg.appendChild(h('p', { text: 'Aktivitas ujian Anda dimonitoring langsung oleh guru.', style: 'margin:12px 0 0 0;color:#991b1b;line-height:1.6' }));
   card.appendChild(msg);
   
   if (data.log && data.log.length > 0) {
@@ -1162,10 +1193,64 @@ function tampilLockScreen(data) {
   }
   
   var footer = h('div', { style: 'margin-top:16px;padding-top:16px;border-top:1px solid #fecaca' });
-  footer.appendChild(h('button', { text: '← Kembali ke Dashboard', onclick: function () { muatDash(); } }));
+  var btnCekStatus = h('button', { class: 'pri', text: '🔄 Cek Status / Lanjutkan', style: 'margin-right:8px', onclick: cekStatusLock });
+  var btnDash = h('button', { text: '← Kembali ke Dashboard', onclick: function () { muatDash(); } });
+  footer.appendChild(btnCekStatus);
+  footer.appendChild(btnDash);
   card.appendChild(footer);
   
   box.appendChild(card);
+  
+  // Auto cek status
+  cekStatusLock();
+  if (window.lockCheckInterval) clearInterval(window.lockCheckInterval);
+  window.lockCheckInterval = setInterval(cekStatusLock, 10000); // Cek setiap 10 detik
+}
+
+function cekStatusLock() {
+  api({ action: 'cek_auto_unlock', nipd: S.siswa.nipd, kode: S.kode, bagian: S.bag }).then(function (d) {
+    var lockInfo = $('lock-info');
+    if (!lockInfo) return;
+    
+    lockInfo.innerHTML = '';
+    
+    if (d.unlocked) {
+      // Berhasil auto-unlock
+      if (window.lockCheckInterval) clearInterval(window.lockCheckInterval);
+      Toast.success(d.message || 'Kunci berhasil dibuka otomatis!');
+      setTimeout(function () { muatDash(); }, 1500);
+    } else if (d.can_auto_unlock && d.remaining_seconds > 0) {
+      // Countdown timer
+      var minutes = Math.floor(d.remaining_seconds / 60);
+      var seconds = d.remaining_seconds % 60;
+      var timeText = (minutes > 0 ? minutes + ' menit ' : '') + seconds + ' detik';
+      
+      var countdownBox = h('div', { style: 'background:#fef3c7;border:2px solid #f59e0b;border-radius:8px;padding:14px;text-align:center' });
+      countdownBox.appendChild(h('div', { text: '⏱️ Kunci Otomatis Akan Terbuka Dalam:', style: 'font-weight:600;color:#b45309;margin-bottom:8px' }));
+      countdownBox.appendChild(h('div', { text: timeText, style: 'font-size:1.8rem;font-weight:800;color:#dc2626;margin-bottom:8px' }));
+      countdownBox.appendChild(h('div', { text: 'Lock ke-' + (d.unlock_count + 1) + ' • Auto-Unlock Aktif', style: 'font-size:0.85rem;color:#92400e' }));
+      lockInfo.appendChild(countdownBox);
+    } else if (!d.can_auto_unlock) {
+      // Manual unlock only
+      var manualBox = h('div', { style: 'background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:14px' });
+      manualBox.appendChild(h('div', { text: '⚠️ Penguncian Permanen', style: 'font-weight:700;color:#dc2626;margin-bottom:8px;font-size:1.05rem' }));
+      manualBox.appendChild(h('div', { text: d.message || 'Hubungi Guru/Pengawas ruang untuk membuka kunci secara manual.', style: 'color:#991b1b;line-height:1.5' }));
+      lockInfo.appendChild(manualBox);
+      if (window.lockCheckInterval) clearInterval(window.lockCheckInterval);
+    } else if (d.auto_unlock) {
+      // Auto-unlock enabled tapi belum waktunya
+      var infoBox = h('div', { style: 'background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:12px' });
+      infoBox.appendChild(h('div', { text: 'Auto-Unlock Aktif: Kunci akan terbuka otomatis. Silakan tunggu atau hubungi guru.', style: 'color:#92400e;font-size:0.95rem' }));
+      lockInfo.appendChild(infoBox);
+    } else {
+      // Auto-unlock disabled
+      var offBox = h('div', { style: 'background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:12px' });
+      offBox.appendChild(h('div', { text: 'Hubungi Guru/Pengawas untuk membuka kunci.', style: 'color:#991b1b;font-size:0.95rem' }));
+      lockInfo.appendChild(offBox);
+    }
+  }).catch(function (e) {
+    console.error('Gagal cek auto-unlock:', e);
+  });
 }
 
 // ========== Event Handlers ==========

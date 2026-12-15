@@ -75,6 +75,34 @@ td.n,th.n{text-align:right}
       <span class="mut" id="waktu"></span>
     </div>
 
+    <!-- Panel Pengaturan Lock & Auto-Unlock -->
+    <div class="card" style="background:#f0f9ff;border:2px solid #3b82f6;margin-bottom:12px">
+      <h3 style="margin:0 0 12px 0;color:#1e40af">🛡️ Pengaturan Keamanan & Anti-Curang</h3>
+      <div class="row" style="margin-bottom:12px">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="lock-toggle" onchange="updateLockStatus()">
+          <b>Kunci Otomatis Pelanggaran (Lock)</b>
+        </label>
+      </div>
+      <div id="autounlock-wrap" style="display:none;margin-left:24px;margin-bottom:12px">
+        <div class="row" style="margin-bottom:8px">
+          <label style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="autounlock-toggle" onchange="updateLockStatus()">
+            <b>Buka Kunci Otomatis (Auto-Unlock)</b>
+          </label>
+        </div>
+        <div class="row">
+          <label>Waktu Auto-Unlock: 
+            <input type="number" id="waktu-autounlock" min="1" max="60" value="5" style="width:80px" onchange="updateLockStatus()"> Menit
+          </label>
+        </div>
+      </div>
+      <div style="background:#fff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:12px">
+        <p id="lock-status-text" style="margin:0;color:#1e40af;font-size:0.95rem;line-height:1.5"></p>
+      </div>
+      <button id="btn-simpan-lock" class="pri" onclick="simpanLockConfig()">💾 Simpan Pengaturan</button>
+    </div>
+
     <div id="p-mon" class="card">
       <div class="row">
         <label>Kelas <select id="m-kls"></select></label>

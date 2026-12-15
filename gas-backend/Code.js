@@ -60,12 +60,14 @@ function route_(r) {
   if (a === 'log_pelanggaran') return logPelanggaran_(r);
   if (a === 'selesaiPembahasan' || a === 'selesai_pembahasan') return selesaiPembahasan_(r);
   if (a === 'sertifikat_hasil') return sertifikatHasil_(r.nipd, r.kode, r.token);
+  if (a === 'cek_auto_unlock') return cekAutoUnlock_(r.nipd, r.kode, r.bagian);
   if (a === 'admin_paket') return adminPaket_(r.token);
   if (a === 'admin_login') return adminLogin_(r.pin);
   if (a === 'guru_bagian') return guruBagian_(r.token, r.bagian, r.kode);
   if (a === 'admin_monitor') return adminMonitor_(r.token, r.kode);
   if (a === 'admin_rekap') return adminRekap_(r.token, r.kode);
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
+  if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu);
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
   throw new Error('Aksi tidak dikenal: ' + a);
 }
@@ -227,7 +229,12 @@ function cfg_() {
     app: { nama: i.Nama_Web_App, sekolah: i.Sekolah, guru: i.Guru, tahun: i.Tahun_Pelajaran, semester: i.Semester },
     kelas: String(i.Daftar_Kelas || '').split('|').filter(Boolean),
     assetBase: i.GitHub_Asset_Base_URL || '',
-    server_time: ts_()
+    server_time: ts_(),
+    lock_config: {
+      lock_enabled: String(i.Lock || 'On').trim().toLowerCase() === 'on',
+      auto_unlock_enabled: String(i.Auto_Unlock || 'Off').trim().toLowerCase() === 'on',
+      waktu_auto_unlock: parseInt(String(i.Waktu_AutoUnlock || '5').replace(/[^0-9]/g, ''), 10) || 5
+    }
   };
   o.paket = table_('Penilaian').rows.filter(aktif_).map(ringkasPaket_);
   if (pen) {
@@ -724,6 +731,11 @@ function logPelanggaran_(r) {
   sesi_(nipd, kode, r.token, bag);
   var s = siswa_(nipd), jenis = String(r.jenis || 'unknown').slice(0, 60), waktu = ts_();
   var jumlah = 0, terkunci = false, unlockCount = 0;
+  
+  // Baca config Lock dari sheet Info
+  var info = info_();
+  var lockEnabled = String(info.Lock || 'On').trim().toLowerCase() === 'on';
+  
   kunci_(function () {
     var h = hasilSiswa_(nipd, kode)[bag];
     if (!h || h.data[11] !== 'Berjalan') return;
@@ -736,20 +748,23 @@ function logPelanggaran_(r) {
     jumlah = arr.length;
     unlockCount = Number(detail.unlock_count) || 0;
     
-    // Progressive lock system:
+    // Progressive lock system (hanya jika Lock = On):
     // Lock 1: 6 pelanggaran
     // Lock 2: 10 pelanggaran total (6 + 4)
     // Lock 3: 12 pelanggaran total (6 + 4 + 2)
     // Lock 4+: setiap +2 pelanggaran (14, 16, 18, ...)
-    var threshold = 6;
-    if (unlockCount >= 1) threshold += 4;
-    if (unlockCount >= 2) threshold += 2;
-    if (unlockCount >= 3) threshold += (unlockCount - 2) * 2;
-    
-    if (jumlah >= threshold && v[11] !== 'Terkunci') {
-      v[11] = 'Terkunci';
-      detail.lock_at = jumlah;
-      terkunci = true;
+    if (lockEnabled) {
+      var threshold = 6;
+      if (unlockCount >= 1) threshold += 4;
+      if (unlockCount >= 2) threshold += 2;
+      if (unlockCount >= 3) threshold += (unlockCount - 2) * 2;
+      
+      if (jumlah >= threshold && v[11] !== 'Terkunci') {
+        v[11] = 'Terkunci';
+        detail.lock_at = jumlah;
+        detail.lock_time = waktu; // Simpan timestamp penguncian untuk auto-unlock
+        terkunci = true;
+      }
     }
     
     var logText = arr.map(function (x) { return x.jenis + '@' + x.waktu; }).join('||');
@@ -795,6 +810,118 @@ function unlockSiswa_(token, nipd, kode, bagian) {
     return { nipd: n, nama: s.NAMA, bagian: bag, unlock_count: unlockCount, total_pelanggaran: totalPelanggaran, next_lock: nextThreshold };
   });
   return { ok: true, siswa: hasil };
+}
+
+// ---------- Cek & Auto-Unlock ----------
+function cekAutoUnlock_(nipd, kode, bagian) {
+  var info = info_();
+  var autoUnlockEnabled = String(info.Auto_Unlock || 'Off').trim().toLowerCase() === 'on';
+  var waktuAutoUnlock = parseInt(String(info.Waktu_AutoUnlock || '5').replace(/[^0-9]/g, ''), 10) || 5;
+  
+  if (!autoUnlockEnabled) {
+    return { ok: true, auto_unlock: false, locked: false };
+  }
+  
+  var pen = penilaian_(kode), k = pen.Kode_Penilaian, n = String(nipd), bag = Number(bagian);
+  var result = { ok: true, auto_unlock: true, locked: false, can_auto_unlock: false, remaining_seconds: 0 };
+  
+  kunci_(function () {
+    var h = hasilSiswa_(n, k)[bag];
+    if (!h || h.data[11] !== 'Terkunci') {
+      result.locked = false;
+      return;
+    }
+    
+    result.locked = true;
+    var v = h.data.slice();
+    var detail = {};
+    try { detail = JSON.parse(v[9] || '{}'); } catch (e) {}
+    
+    var unlockCount = Number(detail.unlock_count) || 0;
+    
+    // Auto-unlock hanya untuk lock ke-1, ke-2, ke-3 (unlock_count < 3)
+    if (unlockCount >= 3) {
+      result.can_auto_unlock = false;
+      result.message = 'Penguncian ke-4 dan seterusnya hanya dapat dibuka manual oleh Guru/Admin.';
+      return;
+    }
+    
+    var lockTime = detail.lock_time;
+    if (!lockTime) {
+      result.can_auto_unlock = false;
+      return;
+    }
+    
+    // Hitung selisih waktu
+    var now = new Date();
+    var lockDate = new Date(lockTime.replace(' ', 'T'));
+    var diffMs = now - lockDate;
+    var diffMinutes = diffMs / (1000 * 60);
+    
+    if (diffMinutes >= waktuAutoUnlock) {
+      // Auto-unlock!
+      unlockCount++;
+      detail.unlock_count = unlockCount;
+      detail.unlock_history = detail.unlock_history || [];
+      detail.unlock_history.push({ waktu: ts_(), by: 'Auto_Unlock', at_pelanggaran: (detail.log_pelanggaran || []).length });
+      
+      v[9] = JSON.stringify(detail);
+      v[11] = 'Berjalan';
+      hasilTulis_(h.row, v);
+      
+      var s = siswa_(n);
+      mon_(s, k, bag, 0, 'Auto-Unlock (Lock ke-' + (unlockCount) + ')');
+      
+      result.unlocked = true;
+      result.unlock_count = unlockCount;
+      result.message = 'Kunci berhasil dibuka otomatis. Silakan lanjutkan ujian.';
+    } else {
+      // Masih terkunci, kirim sisa waktu
+      var remainingSeconds = Math.ceil((waktuAutoUnlock * 60) - (diffMs / 1000));
+      result.can_auto_unlock = true;
+      result.remaining_seconds = remainingSeconds;
+      result.unlock_count = unlockCount;
+      result.message = 'Ujian terkunci (Lock ke-' + (unlockCount + 1) + '). Kunci akan terbuka otomatis dalam ' + Math.ceil(remainingSeconds / 60) + ' menit.';
+    }
+  });
+  
+  return result;
+}
+
+// ---------- Update Config Lock (Admin) ----------
+function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock) {
+  admin_(token);
+  
+  var sh = sheet_('Info');
+  var rows = sh.getDataRange().getValues();
+  var updated = false;
+  
+  for (var i = 1; i < rows.length; i++) {
+    var key = String(rows[i][0]).trim();
+    if (key === 'Lock') {
+      sh.getRange(i + 1, 2).setValue(lockValue);
+      updated = true;
+    } else if (key === 'Auto_Unlock') {
+      sh.getRange(i + 1, 2).setValue(autoUnlockValue);
+      updated = true;
+    } else if (key === 'Waktu_AutoUnlock') {
+      sh.getRange(i + 1, 2).setValue(waktuAutoUnlock);
+      updated = true;
+    }
+  }
+  
+  // Jika key belum ada, tambahkan
+  if (!updated) {
+    var lastRow = sh.getLastRow();
+    sh.getRange(lastRow + 1, 1, 3, 2).setValues([
+      ['Lock', lockValue],
+      ['Auto_Unlock', autoUnlockValue],
+      ['Waktu_AutoUnlock', waktuAutoUnlock]
+    ]);
+  }
+  
+  clearCache();
+  return { ok: true, lock: lockValue, auto_unlock: autoUnlockValue, waktu: waktuAutoUnlock };
 }
 
 // ---------- Sertifikat Hasil ----------
