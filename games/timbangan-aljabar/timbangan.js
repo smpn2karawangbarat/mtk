@@ -19,13 +19,13 @@ function updateTimbangan(state) {
   const rightVal = evaluateTerms(state.kanan.terms, state.x);
   
   const diff = leftVal - rightVal;
-  const tilt = Math.max(-10, Math.min(10, diff * 1.5)); // Max tilt ±10 degrees
+  const tilt = Math.abs(diff) < 1e-4 ? 0 : Math.max(-10, Math.min(10, diff * 1.5)); // Max tilt ±10 degrees
   
   beam.style.transform = `rotate(${tilt}deg)`;
   beam.style.transformOrigin = '200px 150px';
   
   // Update balance text & arrow
-  if (Math.abs(diff) < 0.001) {
+  if (Math.abs(diff) < 1e-4) {
     balanceText.textContent = '⬆ SEIMBANG';
     balanceText.setAttribute('fill', '#16a34a');
   } else {

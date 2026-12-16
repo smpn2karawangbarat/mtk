@@ -254,7 +254,7 @@ function updateUI() {
   
   // Display soal awal dengan HTML untuk pecahan
   const soalDisplay = document.getElementById('equation-display');
-  soalDisplay.innerHTML = gameState.currentSoal.soal;
+  soalDisplay.innerHTML = termsToHTML(gameState.currentSoal.kiri.terms) + ' = ' + termsToHTML(gameState.currentSoal.kanan.terms);
   
   // Hasil langkah terakhir (label + persamaan biru) di bawah kotak soal
   updateStepRow();
@@ -476,7 +476,7 @@ async function checkAnswer() {
   
   const jawabanSiswa = gameState.currentState.kanan.terms[0].coef;
   const jawabanBenar = gameState.currentSoal.x;
-  const benar = Math.abs(jawabanSiswa - jawabanBenar) < 0.001;
+  const benar = Math.abs(jawabanSiswa - jawabanBenar) < 1e-4;
   
   const durasi = Math.floor((Date.now() - gameState.startTime) / 1000);
   

@@ -155,13 +155,13 @@ function generateLevel4(rand) {
     const a_val = a_num / b;
     
     // c/d = x + a/b
-    const c_num_temp = x * d + Math.floor(a_val * d);
+    const c_num_temp = x * b + a_num; // x + a/b = (x*b + a)/b, tepat
     const c_num = c_num_temp;
     
     // Sederhanakan c/d
-    const gcd_cd = gcd(c_num, d);
+    const gcd_cd = gcd(c_num, b);
     const c_simplified_num = c_num / gcd_cd;
-    const c_simplified_den = d / gcd_cd;
+    const c_simplified_den = b / gcd_cd;
     
     return {
       soal: `x + ${a_num}/${b} = ${c_simplified_num}${c_simplified_den > 1 ? '/' + c_simplified_den : ''}`,
@@ -346,8 +346,10 @@ function termsToHTML(terms) {
 
 // Simplify terms (combine like terms)
 function simplifyTerms(terms) {
-  const xTerm = terms.filter(t => t.var === 'x').reduce((sum, t) => sum + t.coef, 0);
-  const constTerm = terms.filter(t => t.var === '').reduce((sum, t) => sum + t.coef, 0);
+  // Bulatkan ke 9 desimal agar error floating-point tidak menumpuk (mis. 139.00000000000003)
+  const round9 = v => Math.round(v * 1e9) / 1e9;
+  const xTerm = round9(terms.filter(t => t.var === 'x').reduce((sum, t) => sum + t.coef, 0));
+  const constTerm = round9(terms.filter(t => t.var === '').reduce((sum, t) => sum + t.coef, 0));
   
   const result = [];
   if (xTerm !== 0) result.push({ coef: xTerm, var: 'x' });
@@ -392,7 +394,7 @@ function isSolved(state) {
   
   return kiri.length === 1 && 
          kiri[0].var === 'x' && 
-         Math.abs(kiri[0].coef - 1) < 0.001 &&
+         Math.abs(kiri[0].coef - 1) < 1e-6 &&
          kanan.length === 1 &&
          kanan[0].var === '';
 }
