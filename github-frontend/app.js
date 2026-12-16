@@ -197,6 +197,7 @@ function kirimPinMasuk() {
 // ========== Dashboard dengan Badge Status ==========
 function muatDash() {
   show('v-dash');
+  tabsInit_();
   $('d-nama').textContent = S.siswa.nama;
   $('d-info').textContent = 'Kelas ' + S.siswa.kls + ' | Ruang ' + S.siswa.ruang;
   $('d-bagian').textContent = 'Memuat...';
@@ -322,6 +323,106 @@ function muatDash() {
       box.appendChild(peringatan);
     }
   }).catch(function (e) { $('d-bagian').textContent = e.message; Toast.error(e.message); });
+}
+
+// ========== Cek Tugas ==========
+function loginToken_() {
+  try { return sessionStorage.getItem('login_' + S.siswa.nipd) || ''; } catch (e) { return ''; }
+}
+
+function tabAktif_(which) {
+  var t = which === 'tugas';
+  $('tab-nilai').classList.toggle('on', !t);
+  $('tab-tugas').classList.toggle('on', t);
+  $('d-penp').classList.toggle('hide', t);
+  $('d-bagian').classList.toggle('hide', t);
+  $('d-tugas').classList.toggle('hide', !t);
+}
+
+function tabsInit_() {
+  tabAktif_('nilai');
+  $('tab-tugas').classList.add('hide');
+  $('tab-nilai').onclick = function () { tabAktif_('nilai'); };
+  $('tab-tugas').onclick = function () { tabAktif_('tugas'); muatTugas(); };
+  var tk = loginToken_();
+  if (!tk) return;
+  api({ action: 'cek_tugas', nipd: S.siswa.nipd, token: tk }).then(function (d) {
+    if (d.cek_tugas_aktif) $('tab-tugas').classList.remove('hide');
+  }).catch(function () {});
+}
+
+function linkify_(el, teks) {
+  String(teks || '').split(/(https?:\/\/[^\s]+)/g).forEach(function (part) {
+    if (/^https?:\/\//.test(part)) {
+      var a = h('a', { href: part, target: '_blank', rel: 'noopener noreferrer', text: part });
+      el.appendChild(a);
+    } else if (part) {
+      el.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function gredKelas_(g) { return 'tg-badge tg-' + (/^[ABCD]$/.test(g) ? g : 'C'); }
+
+function muatTugas() {
+  var box = $('d-tugas');
+  box.innerHTML = '';
+  box.appendChild(h('p', { class: 'mut', text: 'Memuat...' }));
+  api({ action: 'cek_tugas', nipd: S.siswa.nipd, token: loginToken_() }).then(renderTugas)
+    .catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'err', text: e.message })); Toast.error(e.message); });
+}
+
+function renderTugas(d) {
+  var box = $('d-tugas');
+  box.innerHTML = '';
+  if (!d.siap) {
+    box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
+  } else {
+    box.appendChild(h('div', { class: 'tg-row' }, [h('div', { class: 'mut', text: 'Jumlah tugas yang kamu kerjakan' }), h('div', { class: 'tg-jml', text: String(d.jml) })]));
+    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Tugas kamu '), h('span', { class: gredKelas_(d.tugas_gred), text: d.tugas_teks })]));
+    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Kualitas Tugas kamu '), h('span', { class: gredKelas_(d.kualitas_gred), text: d.kualitas_teks })]));
+    if (d.tindak_lanjut) {
+      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut' }), h('br', {})]);
+      linkify_(tl, d.tindak_lanjut);
+      tl.style.whiteSpace = 'pre-line';
+      box.appendChild(tl);
+    }
+    var up = h('div', { class: 'tg-row' });
+    up.appendChild(h('b', { text: 'Upaya' }));
+    var isi = h('div', {});
+    up.appendChild(isi);
+    box.appendChild(up);
+    var tampilForm = function (nilai) {
+      isi.innerHTML = '';
+      var ta = h('textarea', { class: 'tg-ta', maxlength: '1000', placeholder: 'Contoh: Saya telah melengkapi catatan bab 2 dan mengumpulkan ulang tugas...' });
+      ta.value = nilai || '';
+      var btn = h('button', { class: 'pri', type: 'button', text: 'Kirim Upaya', style: 'margin-top:8px' });
+      btn.onclick = function () {
+        var v = ta.value.trim();
+        if (!v) { Toast.warning('Isi upaya terlebih dahulu.'); return; }
+        btn.disabled = true;
+        api({ action: 'simpan_upaya_tugas', nipd: S.siswa.nipd, token: loginToken_(), upaya: v }).then(function (r) {
+          Toast.success('Upaya tersimpan.');
+          tampilTeks(r.upaya);
+        }).catch(function (e) { Toast.error(e.message); btn.disabled = false; });
+      };
+      isi.appendChild(ta); isi.appendChild(btn);
+    };
+    var tampilTeks = function (teks) {
+      isi.innerHTML = '';
+      var p = h('div', { class: 'tg-soft', style: 'white-space:pre-line' });
+      p.textContent = teks;
+      var eb = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Edit', style: 'margin-top:8px' });
+      eb.onclick = function () { tampilForm(teks); };
+      isi.appendChild(p); isi.appendChild(eb);
+    };
+    if (d.upaya) tampilTeks(d.upaya); else tampilForm('');
+  }
+  var foot = h('div', { class: 'tg-foot' });
+  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom '));
+  foot.appendChild(h('b', { text: 'Upaya' }));
+  foot.appendChild(document.createTextNode(' di atas.'));
+  box.appendChild(foot);
 }
 
 // ========== Sertifikat Hasil ==========

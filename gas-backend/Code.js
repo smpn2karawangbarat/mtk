@@ -70,6 +70,8 @@ function route_(r) {
   if (a === 'admin_clear_cache') { admin_(r.token); clearCache(); return { ok: true }; }
   if (a === 'update_config_lock') return updateConfigLock_(r.token, r.lock, r.auto_unlock, r.waktu, r.pembahasan_aktif);
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
+  if (a === 'cek_tugas') return cekTugas_(r.nipd, r.token);
+  if (a === 'simpan_upaya_tugas') return simpanUpayaTugas_(r.nipd, r.token, r.upaya);
   if (a === 'export_all_sheets') return exportAllSheets_(r.pin);
   // Game endpoints (Games.gs)
   if (a === 'login_game') return loginGame_(r.nipd, r.pin, r.game_id);
@@ -1023,6 +1025,86 @@ function updateConfigLock_(token, lockValue, autoUnlockValue, waktuAutoUnlock, p
   return { ok: true, lock: lockValue, auto_unlock: autoUnlockValue, waktu: waktuAutoUnlock, pembahasan_aktif: pembahasanAktif };
 }
 
+// ---------- Cek Tugas (siswa) ----------
+var TUGAS_DEF_ = {
+  Tugas: { 'A+': 'Sangat Lengkap Sempurna.', 'A': 'Lengkap Sempurna.', 'A-': 'Lengkap.', 'B+': 'Lengkap, tapi belum Sempurna.', 'B': 'Lengkap.', 'B-': 'Lengkap, ada beberapa kurang.', 'C+': 'Cukup Lengkap.', 'C': 'Cukup Lengkap, ada beberapa kurang.', 'C-': 'Cukup Lengkap, tapi banyak kurang.', 'D': 'Kurang Lengkap.' },
+  Kualitas: { 'A+': 'Sangat Baik di atas standar.', 'A': 'Sangat Baik standar.', 'A-': 'Sangat Baik, tapi kurang rapi.', 'B+': 'Baik di atas standar.', 'B': 'Baik, tapi kerapian standar.', 'B-': 'Baik, tapi kurang rapi.', 'C+': 'Cukup Baik di atas standar.', 'C': 'Cukup Baik, sesuai standar.', 'C-': 'Cukup Baik, kurang rapi.', 'D': 'Kurang Baik.' }
+};
+
+function tugasAktif_(info) {
+  var v = String(info.Cek_Tugas == null ? 'On' : info.Cek_Tugas).trim().toLowerCase();
+  return !(v === 'off' || v === 'tidak' || v === 'false' || v === '0' || v === 'no' || v === 'nonaktif');
+}
+
+function tugasKosong_(v) { v = String(v == null ? '' : v).trim(); return v === '' || v === '-'; }
+
+// Terjemahan predikat: sheet Info (kunci mis. 'TugasA+', 'KualitasB-') -> fallback default.
+function tugasTeks_(jenis, kode, info) {
+  var k = String(kode == null ? '' : kode).trim().toUpperCase();
+  if (!k) return '';
+  var dariInfo = String(info[jenis + k] == null ? '' : info[jenis + k]).trim();
+  return dariInfo || TUGAS_DEF_[jenis][k] || k;
+}
+
+function tugasCekToken_(nipd, token) {
+  var t = CacheService.getScriptCache().get('login:' + String(nipd));
+  if (!t || !token || t !== String(token)) throw new Error('Sesi tidak valid atau berakhir. Masukkan PIN kembali.');
+}
+
+// Baca sheet Tugas langsung (tanpa cache) agar rekap guru langsung terlihat.
+function tugasBaris_(nipd) {
+  var sh = ss_().getSheetByName('Tugas');
+  if (!sh) return { sh: null };
+  var v = sh.getDataRange().getDisplayValues();
+  if (!v.length) return { sh: sh };
+  var h = v[0].map(function (x) { return String(x).trim(); });
+  var iN = h.indexOf('NIPD');
+  if (iN < 0) throw new Error('Kolom NIPD tidak ada di sheet Tugas.');
+  for (var i = 1; i < v.length; i++) {
+    if (String(v[i][iN]).trim() === String(nipd).trim()) {
+      var o = {};
+      h.forEach(function (x, c) { o[x] = v[i][c]; });
+      return { sh: sh, h: h, row: i + 1, data: o };
+    }
+  }
+  return { sh: sh, h: h };
+}
+
+function cekTugas_(nipd, token) {
+  tugasCekToken_(nipd, token);
+  var info = info_(), aktif = tugasAktif_(info);
+  if (!aktif) return { ok: true, cek_tugas_aktif: false };
+  var b = tugasBaris_(nipd), d = b.data;
+  if (!d || tugasKosong_(d.Jml) || tugasKosong_(d.Tugas) || tugasKosong_(d.Kualitas)) {
+    return { ok: true, cek_tugas_aktif: true, siap: false };
+  }
+  return {
+    ok: true, cek_tugas_aktif: true, siap: true,
+    jml: d.Jml,
+    tugas_gred: String(d.Tugas).trim().charAt(0).toUpperCase(),
+    kualitas_gred: String(d.Kualitas).trim().charAt(0).toUpperCase(),
+    tugas_teks: tugasTeks_('Tugas', d.Tugas, info),
+    kualitas_teks: tugasTeks_('Kualitas', d.Kualitas, info),
+    tindak_lanjut: tugasKosong_(d.Tindak_Lanjut) ? '' : d.Tindak_Lanjut,
+    upaya: d.Upaya || ''
+  };
+}
+
+function simpanUpayaTugas_(nipd, token, upaya) {
+  tugasCekToken_(nipd, token);
+  if (!tugasAktif_(info_())) throw new Error('Fitur Cek Tugas sedang dinonaktifkan.');
+  var teks = String(upaya == null ? '' : upaya).replace(/\s+$/, '').replace(/^\s+/, '');
+  if (teks.length > 1000) throw new Error('Upaya terlalu panjang (maksimal 1000 karakter).');
+  return kunci_(function () {
+    var b = tugasBaris_(nipd);
+    if (!b.row) throw new Error('Data tugas kamu belum ada.');
+    var iU = b.h.indexOf('Upaya');
+    if (iU < 0) throw new Error('Kolom Upaya tidak ada di sheet Tugas.');
+    b.sh.getRange(b.row, iU + 1).setNumberFormat('@').setValue(teks);
+    return { ok: true, upaya: teks };
+  });
+}
+
 // ---------- Export All Sheets (Admin - Sinkronisasi Lokal) ----------
 function exportAllSheets_(pin) {
   // Validasi PIN Admin
@@ -1033,7 +1115,7 @@ function exportAllSheets_(pin) {
   }
   
   var spreadsheet = ss_();
-  var sheetNames = ['Info', 'Siswa', 'Penilaian', 'BankSoal', 'Hasil', 'Monitoring', 'Status'];
+  var sheetNames = ['Info', 'Siswa', 'Penilaian', 'BankSoal', 'Hasil', 'Monitoring', 'Status', 'Tugas'];
   var result = { ok: true, sheets: {}, exported_at: ts_() };
   
   sheetNames.forEach(function(name) {

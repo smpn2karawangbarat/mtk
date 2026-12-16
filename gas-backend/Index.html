@@ -81,6 +81,19 @@ button.sec:hover{background:#e5e7eb}
 .cmodal.on .ccard{transform:scale(1)}
 .cmodal h3{margin:0 0 8px;font-size:1.08rem}
 .cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
+.tabs2{display:flex;gap:8px;margin:12px 0}
+.tab2{flex:1;padding:12px 8px;font-weight:700;font-size:1rem;border:2px solid var(--pri);background:#fff;color:var(--pri);border-radius:10px;cursor:pointer}
+.tab2.on{background:var(--pri);color:#fff}
+.tg-jml{font-size:2.2rem;font-weight:800;color:var(--pri);line-height:1.1}
+.tg-row{margin:12px 0;line-height:1.6}
+.tg-badge{display:inline-block;padding:4px 12px;border-radius:10px;font-weight:700}
+.tg-A{background:#e6f6ef;color:#047857}
+.tg-B{background:#dbeafe;color:#1d4ed8}
+.tg-C{background:#fef3c7;color:#b45309}
+.tg-D{background:#fee2e2;color:#b91c1c}
+.tg-soft{background:#f8fafc;border:1px solid var(--bd);border-radius:10px;padding:14px;line-height:1.6}
+.tg-foot{margin-top:18px;padding:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;color:#075985;font-size:.88rem;line-height:1.5}
+.tg-ta{width:100%;min-height:90px;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;box-sizing:border-box}
 .hide{display:none!important}
 @media print{
   @page { size: A4 portrait; margin: 0; }
@@ -122,8 +135,13 @@ button.sec:hover{background:#e5e7eb}
     <div class="row"><button id="b-ganti">&larr; Ganti siswa</button></div>
     <h2 id="d-nama"></h2>
     <p class="mut" id="d-info"></p>
-    <p><b id="d-pen"></b></p>
+    <div id="d-tabs" class="tabs2">
+      <button type="button" id="tab-nilai" class="tab2 on">&#128221; Penilaian</button>
+      <button type="button" id="tab-tugas" class="tab2 hide">&#128203; Cek Tugas</button>
+    </div>
+    <p id="d-penp"><b id="d-pen"></b></p>
     <div id="d-bagian"></div>
+    <div id="d-tugas" class="hide"></div>
   </section>
 
   <section id="v-guru" class="card hide">
@@ -398,6 +416,7 @@ function kirimPinMasuk() {
 // ========== Dashboard dengan Badge Status ==========
 function muatDash() {
   show('v-dash');
+  tabsInit_();
   $('d-nama').textContent = S.siswa.nama;
   $('d-info').textContent = 'Kelas ' + S.siswa.kls + ' | Ruang ' + S.siswa.ruang;
   $('d-bagian').textContent = 'Memuat...';
@@ -523,6 +542,106 @@ function muatDash() {
       box.appendChild(peringatan);
     }
   }).catch(function (e) { $('d-bagian').textContent = e.message; Toast.error(e.message); });
+}
+
+// ========== Cek Tugas ==========
+function loginToken_() {
+  try { return sessionStorage.getItem('login_' + S.siswa.nipd) || ''; } catch (e) { return ''; }
+}
+
+function tabAktif_(which) {
+  var t = which === 'tugas';
+  $('tab-nilai').classList.toggle('on', !t);
+  $('tab-tugas').classList.toggle('on', t);
+  $('d-penp').classList.toggle('hide', t);
+  $('d-bagian').classList.toggle('hide', t);
+  $('d-tugas').classList.toggle('hide', !t);
+}
+
+function tabsInit_() {
+  tabAktif_('nilai');
+  $('tab-tugas').classList.add('hide');
+  $('tab-nilai').onclick = function () { tabAktif_('nilai'); };
+  $('tab-tugas').onclick = function () { tabAktif_('tugas'); muatTugas(); };
+  var tk = loginToken_();
+  if (!tk) return;
+  api({ action: 'cek_tugas', nipd: S.siswa.nipd, token: tk }).then(function (d) {
+    if (d.cek_tugas_aktif) $('tab-tugas').classList.remove('hide');
+  }).catch(function () {});
+}
+
+function linkify_(el, teks) {
+  String(teks || '').split(/(https?:\/\/[^\s]+)/g).forEach(function (part) {
+    if (/^https?:\/\//.test(part)) {
+      var a = h('a', { href: part, target: '_blank', rel: 'noopener noreferrer', text: part });
+      el.appendChild(a);
+    } else if (part) {
+      el.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function gredKelas_(g) { return 'tg-badge tg-' + (/^[ABCD]$/.test(g) ? g : 'C'); }
+
+function muatTugas() {
+  var box = $('d-tugas');
+  box.innerHTML = '';
+  box.appendChild(h('p', { class: 'mut', text: 'Memuat...' }));
+  api({ action: 'cek_tugas', nipd: S.siswa.nipd, token: loginToken_() }).then(renderTugas)
+    .catch(function (e) { box.innerHTML = ''; box.appendChild(h('p', { class: 'err', text: e.message })); Toast.error(e.message); });
+}
+
+function renderTugas(d) {
+  var box = $('d-tugas');
+  box.innerHTML = '';
+  if (!d.siap) {
+    box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
+  } else {
+    box.appendChild(h('div', { class: 'tg-row' }, [h('div', { class: 'mut', text: 'Jumlah tugas yang kamu kerjakan' }), h('div', { class: 'tg-jml', text: String(d.jml) })]));
+    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Tugas kamu '), h('span', { class: gredKelas_(d.tugas_gred), text: d.tugas_teks })]));
+    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Kualitas Tugas kamu '), h('span', { class: gredKelas_(d.kualitas_gred), text: d.kualitas_teks })]));
+    if (d.tindak_lanjut) {
+      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut' }), h('br', {})]);
+      linkify_(tl, d.tindak_lanjut);
+      tl.style.whiteSpace = 'pre-line';
+      box.appendChild(tl);
+    }
+    var up = h('div', { class: 'tg-row' });
+    up.appendChild(h('b', { text: 'Upaya' }));
+    var isi = h('div', {});
+    up.appendChild(isi);
+    box.appendChild(up);
+    var tampilForm = function (nilai) {
+      isi.innerHTML = '';
+      var ta = h('textarea', { class: 'tg-ta', maxlength: '1000', placeholder: 'Contoh: Saya telah melengkapi catatan bab 2 dan mengumpulkan ulang tugas...' });
+      ta.value = nilai || '';
+      var btn = h('button', { class: 'pri', type: 'button', text: 'Kirim Upaya', style: 'margin-top:8px' });
+      btn.onclick = function () {
+        var v = ta.value.trim();
+        if (!v) { Toast.warning('Isi upaya terlebih dahulu.'); return; }
+        btn.disabled = true;
+        api({ action: 'simpan_upaya_tugas', nipd: S.siswa.nipd, token: loginToken_(), upaya: v }).then(function (r) {
+          Toast.success('Upaya tersimpan.');
+          tampilTeks(r.upaya);
+        }).catch(function (e) { Toast.error(e.message); btn.disabled = false; });
+      };
+      isi.appendChild(ta); isi.appendChild(btn);
+    };
+    var tampilTeks = function (teks) {
+      isi.innerHTML = '';
+      var p = h('div', { class: 'tg-soft', style: 'white-space:pre-line' });
+      p.textContent = teks;
+      var eb = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Edit', style: 'margin-top:8px' });
+      eb.onclick = function () { tampilForm(teks); };
+      isi.appendChild(p); isi.appendChild(eb);
+    };
+    if (d.upaya) tampilTeks(d.upaya); else tampilForm('');
+  }
+  var foot = h('div', { class: 'tg-foot' });
+  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom '));
+  foot.appendChild(h('b', { text: 'Upaya' }));
+  foot.appendChild(document.createTextNode(' di atas.'));
+  box.appendChild(foot);
 }
 
 // ========== Sertifikat Hasil ==========

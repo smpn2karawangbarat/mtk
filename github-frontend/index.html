@@ -81,6 +81,19 @@ button.sec:hover{background:#e5e7eb}
 .cmodal.on .ccard{transform:scale(1)}
 .cmodal h3{margin:0 0 8px;font-size:1.08rem}
 .cmodal p{margin:0 0 18px;color:var(--mut);white-space:pre-line;line-height:1.5}
+.tabs2{display:flex;gap:8px;margin:12px 0}
+.tab2{flex:1;padding:12px 8px;font-weight:700;font-size:1rem;border:2px solid var(--pri);background:#fff;color:var(--pri);border-radius:10px;cursor:pointer}
+.tab2.on{background:var(--pri);color:#fff}
+.tg-jml{font-size:2.2rem;font-weight:800;color:var(--pri);line-height:1.1}
+.tg-row{margin:12px 0;line-height:1.6}
+.tg-badge{display:inline-block;padding:4px 12px;border-radius:10px;font-weight:700}
+.tg-A{background:#e6f6ef;color:#047857}
+.tg-B{background:#dbeafe;color:#1d4ed8}
+.tg-C{background:#fef3c7;color:#b45309}
+.tg-D{background:#fee2e2;color:#b91c1c}
+.tg-soft{background:#f8fafc;border:1px solid var(--bd);border-radius:10px;padding:14px;line-height:1.6}
+.tg-foot{margin-top:18px;padding:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;color:#075985;font-size:.88rem;line-height:1.5}
+.tg-ta{width:100%;min-height:90px;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;box-sizing:border-box}
 .hide{display:none!important}
 @media print{
   @page { size: A4 portrait; margin: 0; }
@@ -122,8 +135,13 @@ button.sec:hover{background:#e5e7eb}
     <div class="row"><button id="b-ganti">&larr; Ganti siswa</button></div>
     <h2 id="d-nama"></h2>
     <p class="mut" id="d-info"></p>
-    <p><b id="d-pen"></b></p>
+    <div id="d-tabs" class="tabs2">
+      <button type="button" id="tab-nilai" class="tab2 on">&#128221; Penilaian</button>
+      <button type="button" id="tab-tugas" class="tab2 hide">&#128203; Cek Tugas</button>
+    </div>
+    <p id="d-penp"><b id="d-pen"></b></p>
     <div id="d-bagian"></div>
+    <div id="d-tugas" class="hide"></div>
   </section>
 
   <section id="v-guru" class="card hide">
