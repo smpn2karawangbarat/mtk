@@ -197,12 +197,15 @@ function kirimPinMasuk() {
 // ========== Dashboard dengan Badge Status ==========
 function muatDash() {
   show('v-dash');
-  tabsInit_();
   $('d-nama').textContent = S.siswa.nama;
   $('d-info').textContent = 'Kelas ' + S.siswa.kls + ' | Ruang ' + S.siswa.ruang;
   $('d-bagian').textContent = 'Memuat...';
   api({ action: 'siswa_info', nipd: S.siswa.nipd, kode: S.kode }).then(function (d) {
     S.info = d;
+    
+    // Init tabs setelah S.info tersedia
+    tabsInit_();
+    
     $('d-info').textContent = 'NISN ' + d.siswa.nisn + ' | No. Peserta ' + d.siswa.no_peserta + ' | Kelas ' + d.siswa.kls + ' | Ruang ' + d.siswa.ruang;
     $('d-pen').textContent = d.penilaian.nama;
     var box = $('d-bagian'); box.innerHTML = '';
@@ -344,11 +347,11 @@ function tabsInit_() {
   $('tab-tugas').classList.add('hide');
   $('tab-nilai').onclick = function () { tabAktif_('nilai'); };
   $('tab-tugas').onclick = function () { tabAktif_('tugas'); muatTugas(); };
-  var tk = loginToken_();
-  if (!tk) return;
-  api({ action: 'cek_tugas', nipd: S.siswa.nipd, token: tk }).then(function (d) {
-    if (d.cek_tugas_aktif) $('tab-tugas').classList.remove('hide');
-  }).catch(function () {});
+  
+  // Tampilkan tab tugas jika cek_tugas_aktif dari siswaInfo
+  if (S.info && S.info.cek_tugas_aktif) {
+    $('tab-tugas').classList.remove('hide');
+  }
 }
 
 function linkify_(el, teks) {
@@ -375,6 +378,34 @@ function muatTugas() {
 function renderTugas(d) {
   var box = $('d-tugas');
   box.innerHTML = '';
+  
+  // Cek syarat: semua penilaian aktif harus selesai
+  if (d.syarat_belum_terpenuhi) {
+    var pesan = h('div', { class: 'card', style: 'background:#fef3c7;border:2px solid #f59e0b;padding:20px' });
+    pesan.appendChild(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:12px' }, [
+      h('span', { text: '🔒', style: 'font-size:2rem' }),
+      h('div', {}, [
+        h('h3', { text: 'Fitur Cek Tugas Belum Dapat Dibuka', style: 'margin:0 0 8px 0;color:#b45309' }),
+        h('p', { text: 'Fitur ini baru dapat dibuka setelah kamu menyelesaikan seluruh penilaian yang aktif (beserta pembahasannya).', style: 'margin:0;color:#92400e;line-height:1.6' })
+      ])
+    ]));
+    
+    if (d.penilaian_belum_selesai && d.penilaian_belum_selesai.length > 0) {
+      pesan.appendChild(h('div', { style: 'margin-top:12px;padding-top:12px;border-top:1px solid #fbbf24' }, [
+        h('p', { text: 'Penilaian yang belum selesai:', style: 'margin:0 0 8px 0;font-weight:600;color:#78350f' }),
+        h('ul', { style: 'margin:0;padding-left:20px;color:#92400e' }, 
+          d.penilaian_belum_selesai.map(function(nama) {
+            return h('li', { text: nama });
+          })
+        )
+      ]));
+    }
+    
+    pesan.appendChild(h('p', { text: 'Silakan tuntaskan semua penilaian terlebih dahulu, lalu buka kembali menu Cek Tugas.', style: 'margin:12px 0 0 0;color:#78350f;font-weight:500' }));
+    box.appendChild(pesan);
+    return;
+  }
+  
   if (!d.siap) {
     box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
   } else {

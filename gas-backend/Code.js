@@ -336,8 +336,13 @@ function siswaInfo_(nipd, kode) {
     st.push({ bagian: b, status: !h ? 'Belum' : (sel ? 'Selesai' : (mnt ? 'Menunggu Pembahasan' : 'Berjalan')), skor: (sel || mnt) ? parseSkor_(h.data[8]) : null });
   }
   var statusInfo = statusSiswa_(nipd, pen.Kode_Penilaian);
+  
+  // Cek status Cek_Tugas dari sheet Info
+  var info = info_();
+  var cekTugasAktif = String(info.Cek_Tugas || '').trim().toLowerCase() === 'on';
+  
   return { ok: true, siswa: { nipd: String(s.NIPD), nama: s.NAMA, nisn: s.NISN, kls: s.KLS, ruang: s.RUANG, no_peserta: s['NO-PESERTA'] },
-    penilaian: { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian }, bagian: st, paket: daftarPaket_(nipd), status_info: statusInfo };
+    penilaian: { kode: pen.Kode_Penilaian, nama: pen.Nama_Penilaian }, bagian: st, paket: daftarPaket_(nipd), status_info: statusInfo, cek_tugas_aktif: cekTugasAktif };
 }
 
 // ---------- PIN & sesi ----------
@@ -1074,6 +1079,37 @@ function cekTugas_(nipd, token) {
   tugasCekToken_(nipd, token);
   var info = info_(), aktif = tugasAktif_(info);
   if (!aktif) return { ok: true, cek_tugas_aktif: false };
+  
+  // Cek syarat: semua penilaian aktif harus selesai
+  var penilaianAktif = table_('Penilaian').rows.filter(aktif_);
+  var semuaSelesai = true;
+  var penilaianBelumSelesai = [];
+  
+  for (var i = 0; i < penilaianAktif.length; i++) {
+    var pen = penilaianAktif[i];
+    var kode = pen.Kode_Penilaian;
+    var nb = Number(pen.Jumlah_Bagian) || 4;
+    var hs = hasilSiswa_(nipd, kode);
+    
+    for (var b = 1; b <= nb; b++) {
+      if (!(hs[b] && hs[b].data[11] === 'Selesai')) {
+        semuaSelesai = false;
+        penilaianBelumSelesai.push(pen.Nama_Penilaian || kode);
+        break;
+      }
+    }
+  }
+  
+  if (!semuaSelesai) {
+    return {
+      ok: true,
+      cek_tugas_aktif: true,
+      siap: false,
+      syarat_belum_terpenuhi: true,
+      penilaian_belum_selesai: penilaianBelumSelesai
+    };
+  }
+  
   var b = tugasBaris_(nipd), d = b.data;
   if (!d || tugasKosong_(d.Jml) || tugasKosong_(d.Tugas) || tugasKosong_(d.Kualitas)) {
     return { ok: true, cek_tugas_aktif: true, siap: false };
