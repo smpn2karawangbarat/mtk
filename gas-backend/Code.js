@@ -1122,7 +1122,9 @@ function cekTugas_(nipd, token) {
     tugas_teks: tugasTeks_('Tugas', d.Tugas, info),
     kualitas_teks: tugasTeks_('Kualitas', d.Kualitas, info),
     tindak_lanjut: tugasKosong_(d.Tindak_Lanjut) ? '' : d.Tindak_Lanjut,
-    upaya: d.Upaya || ''
+    upaya: d.Upaya || '',
+    ph: d.PH || '',
+    rapor: d.Rapor || ''
   };
 }
 

@@ -137,7 +137,7 @@ button.sec:hover{background:#e5e7eb}
     <p class="mut" id="d-info"></p>
     <div id="d-tabs" class="tabs2">
       <button type="button" id="tab-nilai" class="tab2 on">&#128221; Penilaian</button>
-      <button type="button" id="tab-tugas" class="tab2 hide">&#128203; Cek Tugas</button>
+      <button type="button" id="tab-tugas" class="tab2 hide">&#128203; Cek Nilai dan Tugas</button>
     </div>
     <p id="d-penp"><b id="d-pen"></b></p>
     <div id="d-bagian"></div>
@@ -604,7 +604,7 @@ function renderTugas(d) {
     pesan.appendChild(h('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:12px' }, [
       h('span', { text: '🔒', style: 'font-size:2rem' }),
       h('div', {}, [
-        h('h3', { text: 'Fitur Cek Tugas Belum Dapat Dibuka', style: 'margin:0 0 8px 0;color:#b45309' }),
+        h('h3', { text: 'Fitur Cek Nilai dan Tugas Belum Dapat Dibuka', style: 'margin:0 0 8px 0;color:#b45309' }),
         h('p', { text: 'Fitur ini baru dapat dibuka setelah kamu menyelesaikan seluruh penilaian yang aktif (beserta pembahasannya).', style: 'margin:0;color:#92400e;line-height:1.6' })
       ])
     ]));
@@ -620,25 +620,57 @@ function renderTugas(d) {
       ]));
     }
     
-    pesan.appendChild(h('p', { text: 'Silakan tuntaskan semua penilaian terlebih dahulu, lalu buka kembali menu Cek Tugas.', style: 'margin:12px 0 0 0;color:#78350f;font-weight:500' }));
+    pesan.appendChild(h('p', { text: 'Silakan tuntaskan semua penilaian terlebih dahulu, lalu buka kembali menu Cek Nilai dan Tugas.', style: 'margin:12px 0 0 0;color:#78350f;font-weight:500' }));
     box.appendChild(pesan);
     return;
   }
   
   if (!d.siap) {
-    box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
+    box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan nilai serta tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
   } else {
+    // Kartu Nilai PH dan Rapor (2 kolom sejajar)
+    var nilaiRow = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px' });
+    
+    // Kartu PH
+    var phCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);border:2px solid #0ea5e9;padding:16px;text-align:center' });
+    phCard.appendChild(h('div', { text: '📊 Rata-rata Penilaian Harian', style: 'font-weight:600;margin-bottom:8px;color:#0369a1' }));
+    var phNilai = String(d.ph || '').trim();
+    if (phNilai === '' || phNilai === '-') {
+      phCard.appendChild(h('div', { text: '⏳ Masih dalam proses', style: 'font-size:1.1rem;color:#075985;margin-bottom:4px' }));
+    } else {
+      phCard.appendChild(h('div', { text: phNilai, style: 'font-size:2rem;font-weight:bold;color:#0c4a6e;margin-bottom:4px' }));
+    }
+    phCard.appendChild(h('div', { text: 'Dihitung manual oleh guru', style: 'font-size:0.75rem;color:#0369a1;opacity:0.8' }));
+    nilaiRow.appendChild(phCard);
+    
+    // Kartu Rapor
+    var raporCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);border:2px solid #16a34a;padding:16px;text-align:center' });
+    raporCard.appendChild(h('div', { text: '🎓 Nilai Akhir Rapor', style: 'font-weight:600;margin-bottom:8px;color:#15803d' }));
+    var raporNilai = String(d.rapor || '').trim();
+    if (raporNilai === '' || raporNilai === '-') {
+      raporCard.appendChild(h('div', { text: '⏳ Masih dalam proses', style: 'font-size:1.1rem;color:#166534;margin-bottom:4px' }));
+    } else {
+      raporCard.appendChild(h('div', { text: raporNilai, style: 'font-size:2rem;font-weight:bold;color:#14532d;margin-bottom:4px' }));
+    }
+    raporCard.appendChild(h('div', { text: 'Nilai akhir semester', style: 'font-size:0.75rem;color:#15803d;opacity:0.8' }));
+    nilaiRow.appendChild(raporCard);
+    
+    box.appendChild(nilaiRow);
+    
+    // Rekap Tugas
     box.appendChild(h('div', { class: 'tg-row' }, [h('div', { class: 'mut', text: 'Jumlah tugas yang kamu kerjakan' }), h('div', { class: 'tg-jml', text: String(d.jml) })]));
     box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Tugas kamu '), h('span', { class: gredKelas_(d.tugas_gred), text: d.tugas_teks })]));
     box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Kualitas Tugas kamu '), h('span', { class: gredKelas_(d.kualitas_gred), text: d.kualitas_teks })]));
+    
     if (d.tindak_lanjut) {
       var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut' }), h('br', {})]);
       linkify_(tl, d.tindak_lanjut);
       tl.style.whiteSpace = 'pre-line';
       box.appendChild(tl);
     }
+    
     var up = h('div', { class: 'tg-row' });
-    up.appendChild(h('b', { text: 'Upaya' }));
+    up.appendChild(h('b', { text: 'Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
     var isi = h('div', {});
     up.appendChild(isi);
     box.appendChild(up);
@@ -669,8 +701,8 @@ function renderTugas(d) {
     if (d.upaya) tampilTeks(d.upaya); else tampilForm('');
   }
   var foot = h('div', { class: 'tg-foot' });
-  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom '));
-  foot.appendChild(h('b', { text: 'Upaya' }));
+  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap nilai dan tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data, nilai, atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom '));
+  foot.appendChild(h('b', { text: 'Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
   foot.appendChild(document.createTextNode(' di atas.'));
   box.appendChild(foot);
 }
