@@ -153,6 +153,44 @@ body {
   display: inline-block;
 }
 
+/* Fraction styling */
+.frac {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 2px;
+}
+
+.frac .num,
+.frac .den {
+  display: block;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.frac .num {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+}
+
+.frac .den {
+  padding-top: 2px;
+}
+
+/* Step equation (hasil langkah terakhir) */
+.step-eq {
+  font-family: 'Courier New', monospace;
+  font-size: 2rem;
+  font-weight: bold;
+  color: #1d4ed8;
+  padding: 12px 15px;
+  background: white;
+  border: 2px solid #1d4ed8;
+  border-radius: 8px;
+  display: inline-block;
+  margin-top: 10px;
+}
+
 /* Timbangan */
 .timbangan-container {
   margin: 30px 0;

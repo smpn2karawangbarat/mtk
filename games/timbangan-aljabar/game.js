@@ -251,11 +251,24 @@ function startSoal(isRefresh) {
 function updateUI() {
   document.getElementById('level-display').textContent = `Level ${gameState.level}`;
   document.getElementById('soal-display').textContent = `Soal ${gameState.soalKe}/10`;
-  document.getElementById('equation-display').textContent = gameState.currentSoal.soal;
+  
+  // Display soal awal dengan HTML untuk pecahan
+  const soalDisplay = document.getElementById('equation-display');
+  soalDisplay.innerHTML = gameState.currentSoal.soal;
+  
+  // Tampilkan persamaan hasil langkah terakhir dengan highlight biru
+  const stepRow = document.getElementById('step-row');
+  if (gameState.history.length > 1) {
+    const leftHTML = termsToHTML(gameState.currentState.kiri.terms);
+    const rightHTML = termsToHTML(gameState.currentState.kanan.terms);
+    stepRow.innerHTML = `<span class="step-eq">${leftHTML} = ${rightHTML}</span>`;
+    stepRow.style.display = 'block';
+  } else {
+    stepRow.style.display = 'none';
+  }
   
   updateTimbangan(gameState.currentState);
   updateHistory();
-  updateStepRow();
   updateUndoButton();
 }
 

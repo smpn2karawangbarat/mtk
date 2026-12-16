@@ -25,11 +25,25 @@ async function init() {
   // Update student info
   document.getElementById('student-name').textContent = `👤 ${siswaData.nama} (${siswaData.kelas})`;
   
+  // Disable all buttons and show loading
+  disableAllLevelButtons();
+  document.getElementById('total-stars').textContent = 'Memuat progres...';
+  
   // Load progress
   await loadProgress();
   
   // Setup event listeners
   setupEventListeners();
+}
+
+// Disable all level buttons during loading
+function disableAllLevelButtons() {
+  for (let level = 1; level <= 5; level++) {
+    const card = document.querySelector(`.level-card[data-level="${level}"]`);
+    const playBtn = card.querySelector('.play-btn');
+    playBtn.disabled = true;
+    playBtn.textContent = 'Memuat...';
+  }
 }
 
 // Load progress from server

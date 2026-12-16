@@ -2,6 +2,25 @@
    GENERATOR.JS - Generator Soal Aljabar
    ======================================== */
 
+// Helper: GCD untuk penyederhanaan pecahan
+function gcd(a, b) {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b !== 0) {
+    let t = b;
+    b = a % b;
+    a = t;
+  }
+  return a || 1;
+}
+
+// Helper: Simplify fraction
+function simplifyFraction(num, den) {
+  if (den === 0) return { num: num, den: 1 };
+  const g = gcd(num, den);
+  return { num: num / g, den: den / g };
+}
+
 // Helper: Random non-zero dalam rentang [min, max] (lewati 0)
 function randomNonZero(rand, min, max) {
   let val = Math.floor(rand() * (max - min + 1)) + min;
@@ -102,21 +121,57 @@ function generateLevel3(rand) {
   };
 }
 
-// Level 4: Pecahan (x/a + b = c)
+// Level 4: Pecahan (dengan pecahan pada konstanta)
 function generateLevel4(rand) {
-  const a = Math.floor(rand() * 4) + 2;
-  const x = (Math.floor(rand() * 10) + 1) * a; // Pastikan habis dibagi
-  const b = Math.floor(rand() * 5) + 1; // 1 to 5 (non-zero)
-  const c = x/a + b;
+  const type = rand() > 0.5 ? 'var_frac' : 'const_frac';
   
-  return {
-    soal: `x/${a} ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}`,
-    x: x,
-    kiri: { terms: [{ coef: 1/a, var: 'x' }, { coef: b, var: '' }] },
-    kanan: { terms: [{ coef: c, var: '' }] },
-    langkahOptimal: 2,
-    targetWaktu: 60
-  };
+  if (type === 'var_frac') {
+    // x/a + b = c (variabel pecahan)
+    const a = Math.floor(rand() * 4) + 2; // 2-5
+    const x = (Math.floor(rand() * 5) + 1) * a; // Pastikan habis dibagi
+    const b = Math.floor(rand() * 5) + 1; // 1-5
+    const c = x/a + b;
+    
+    return {
+      soal: `x/${a} ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}`,
+      x: x,
+      kiri: { terms: [{ coef: 1/a, var: 'x', num: 1, den: a }, { coef: b, var: '' }] },
+      kanan: { terms: [{ coef: c, var: '' }] },
+      langkahOptimal: 2,
+      targetWaktu: 60
+    };
+  } else {
+    // x + a/b = c/d (konstanta pecahan)
+    // Generate pecahan sederhana
+    const denoms = [2, 3, 4, 5, 6];
+    const b = denoms[Math.floor(rand() * denoms.length)];
+    const d = denoms[Math.floor(rand() * denoms.length)];
+    
+    // Buat nilai x bulat
+    const x = Math.floor(rand() * 10) + 1;
+    
+    // a/b harus menghasilkan x + a/b = c/d dengan c/d wajar
+    const a_num = Math.floor(rand() * (b - 1)) + 1;
+    const a_val = a_num / b;
+    
+    // c/d = x + a/b
+    const c_num_temp = x * d + Math.floor(a_val * d);
+    const c_num = c_num_temp;
+    
+    // Sederhanakan c/d
+    const gcd_cd = gcd(c_num, d);
+    const c_simplified_num = c_num / gcd_cd;
+    const c_simplified_den = d / gcd_cd;
+    
+    return {
+      soal: `x + ${a_num}/${b} = ${c_simplified_num}${c_simplified_den > 1 ? '/' + c_simplified_den : ''}`,
+      x: x,
+      kiri: { terms: [{ coef: 1, var: 'x' }, { coef: a_val, var: '', num: a_num, den: b }] },
+      kanan: { terms: [{ coef: c_simplified_num / (c_simplified_den || 1), var: '', num: c_simplified_num, den: c_simplified_den }] },
+      langkahOptimal: 2,
+      targetWaktu: 60
+    };
+  }
 }
 
 // Level 5: Variabel 2 ruas (ax + b = cx + d)
@@ -167,6 +222,110 @@ function termsToString(terms) {
       str = '+ ' + str;
     } else if (i > 0 && t.coef < 0) {
       str = '- ' + Math.abs(t.coef) + (t.var === 'x' ? 'x' : '');
+    }
+    
+    result.push(str);
+  }
+  
+  return result.join(' ') || '0';
+}
+
+// Format number as fraction HTML
+function toFractionHTML(num, den) {
+  if (den === undefined || den === null) {
+    // Coba deteksi dari desimal
+    if (num % 1 === 0) {
+      return String(num);
+    }
+    // Convert decimal to fraction
+    const frac = decimalToFraction(num);
+    num = frac.num;
+    den = frac.den;
+  }
+  
+  // Simplify
+  const simplified = simplifyFraction(num, den);
+  num = simplified.num;
+  den = simplified.den;
+  
+  if (den === 1 || den === 0) {
+    return String(num);
+  }
+  
+  const sign = num < 0 ? '-' : '';
+  const absNum = Math.abs(num);
+  
+  return `${sign}<span class="frac"><span class="num">${absNum}</span><span class="den">${den}</span></span>`;
+}
+
+// Convert decimal to fraction
+function decimalToFraction(decimal) {
+  const tolerance = 1.0E-6;
+  let num = 1;
+  let den = 1;
+  
+  for (let i = 2; i <= 20; i++) {
+    if (Math.abs(decimal - Math.round(decimal * i) / i) < tolerance) {
+      num = Math.round(decimal * i);
+      den = i;
+      break;
+    }
+  }
+  
+  return { num, den };
+}
+
+// Format terms to HTML with fractions
+function termsToHTML(terms) {
+  if (!terms || terms.length === 0) return '0';
+  
+  let result = [];
+  
+  for (let i = 0; i < terms.length; i++) {
+    const t = terms[i];
+    if (t.coef === 0) continue;
+    
+    let str = '';
+    let sign = '';
+    
+    if (i > 0) {
+      if (t.coef > 0) {
+        sign = '+ ';
+      } else {
+        sign = '- ';
+      }
+    } else if (t.coef < 0) {
+      sign = '-';
+    }
+    
+    const absCoef = Math.abs(t.coef);
+    
+    if (t.var === 'x') {
+      // Format variabel dengan pecahan
+      if (t.num !== undefined && t.den !== undefined) {
+        // Ada info pecahan
+        const fracHTML = toFractionHTML(Math.abs(t.num), t.den);
+        str = sign + fracHTML + 'x';
+      } else if (absCoef === 1) {
+        str = sign + 'x';
+      } else if (absCoef % 1 === 0) {
+        str = sign + absCoef + 'x';
+      } else {
+        // Desimal, convert ke pecahan
+        const fracHTML = toFractionHTML(absCoef, null);
+        str = sign + fracHTML + 'x';
+      }
+    } else {
+      // Konstanta
+      if (t.num !== undefined && t.den !== undefined) {
+        const fracHTML = toFractionHTML(Math.abs(t.num), t.den);
+        str = sign + fracHTML;
+      } else if (absCoef % 1 === 0) {
+        str = sign + absCoef;
+      } else {
+        const fracHTML = toFractionHTML(absCoef, null);
+        str = sign + fracHTML;
+      }
     }
     
     result.push(str);
