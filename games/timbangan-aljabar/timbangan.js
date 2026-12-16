@@ -10,11 +10,9 @@ function updateTimbangan(state) {
   const balanceText = document.getElementById('balance-text');
   
   // Update text dengan styling PhET
-  const leftStr = formatTermsForDisplay(state.kiri.terms);
-  const rightStr = formatTermsForDisplay(state.kanan.terms);
-  
-  leftText.textContent = leftStr;
-  rightText.textContent = rightStr;
+  // innerHTML + termsToHTML agar pecahan tampil susun atas-bawah (1/3 x)
+  leftText.innerHTML = termsToHTML(state.kiri.terms);
+  rightText.innerHTML = termsToHTML(state.kanan.terms);
   
   // Update beam tilt (animasi keseimbangan)
   const leftVal = evaluateTerms(state.kiri.terms, state.x);

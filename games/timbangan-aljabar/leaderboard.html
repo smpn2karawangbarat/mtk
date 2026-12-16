@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard - Timbangan Aljabar</title>
+  <link rel="stylesheet" href="leaderboard.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>&#x1F3C6; Leaderboard</h1>
+      <p class="subtitle">Timbangan Aljabar: Solve It!</p>
+      <div class="filter-bar">
+        <label for="kelas-filter">Kelas:</label>
+        <select id="kelas-filter">
+          <option value="Semua">Semua Kelas</option>
+          <option value="8.A">8.A</option>
+          <option value="8.B">8.B</option>
+          <option value="8.C">8.C</option>
+          <option value="8.D">8.D</option>
+          <option value="8.E">8.E</option>
+          <option value="8.F">8.F</option>
+        </select>
+      </div>
+    </header>
+
+    <section id="podium" class="podium"></section>
+
+    <section class="table-card">
+      <div id="status" class="status">Memuat peringkat...</div>
+      <table id="rank-table" class="rank-table" hidden>
+        <thead>
+          <tr><th>#</th><th>Nama</th><th>Kelas</th><th>Total &#x2B50;</th></tr>
+        </thead>
+        <tbody id="rank-body"></tbody>
+      </table>
+    </section>
+
+    <footer class="footer">
+      <a href="level-select.html" class="back-btn">&#x25C0; Kembali ke Pilih Level</a>
+    </footer>
+  </div>
+
+  <script src="leaderboard.js"></script>
+</body>
+</html>

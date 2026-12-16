@@ -256,16 +256,8 @@ function updateUI() {
   const soalDisplay = document.getElementById('equation-display');
   soalDisplay.innerHTML = gameState.currentSoal.soal;
   
-  // Tampilkan persamaan hasil langkah terakhir dengan highlight biru
-  const stepRow = document.getElementById('step-row');
-  if (gameState.history.length > 1) {
-    const leftHTML = termsToHTML(gameState.currentState.kiri.terms);
-    const rightHTML = termsToHTML(gameState.currentState.kanan.terms);
-    stepRow.innerHTML = `<span class="step-eq">${leftHTML} = ${rightHTML}</span>`;
-    stepRow.style.display = 'block';
-  } else {
-    stepRow.style.display = 'none';
-  }
+  // Hasil langkah terakhir (label + persamaan biru) di bawah kotak soal
+  updateStepRow();
   
   updateTimbangan(gameState.currentState);
   updateHistory();
@@ -399,8 +391,8 @@ function formatStepDescription(op, value, isX, newState) {
   const opName = { '+': 'Tambah', '-': 'Kurang', '×': 'Kali', '÷': 'Bagi' }[op];
   const val = isX ? termsToString([{ coef: value, var: 'x' }]) : value;
   const verb = { Tambah: 'ditambah', Kurang: 'dikurang', Kali: 'dikali', Bagi: 'dibagi' }[opName];
-  const leftStr = termsToString(newState.kiri.terms);
-  const rightStr = termsToString(newState.kanan.terms);
+  const leftStr = termsToHTML(newState.kiri.terms);
+  const rightStr = termsToHTML(newState.kanan.terms);
   return `Kedua ruas ${verb} ${val}, menghasilkan: <code>${leftStr} = ${rightStr}</code>`;
 }
 

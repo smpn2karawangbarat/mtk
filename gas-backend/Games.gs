@@ -284,7 +284,8 @@ function getGameProgress_(token, gameId) {
 
 // ---------- GET GAME LEADERBOARD ----------
 function getGameLeaderboard_(gameId, kelas) {
-  var sh = sheet_('Log_Game');
+  var sh = gameSheet_('Log_Game');
+  var kelasFilter = (kelas && kelas !== 'Semua') ? String(kelas).trim() : '';
   if (!sh) {
     return { ok: true, leaderboard: [] };
   }
@@ -296,10 +297,13 @@ function getGameLeaderboard_(gameId, kelas) {
   for (var i = 1; i < data.length; i++) {
     if (data[i][5] === gameId) {
       // Filter kelas jika ada
-      if (kelas && data[i][4] !== kelas) continue;
+      var st = String(data[i][15] || '').trim().toUpperCase();
+      if (st !== 'BENAR' && st !== 'SALAH') continue;
+      if (kelasFilter && String(data[i][4]).trim() !== kelasFilter) continue;
       
-      var nipd = data[i][2];
+      var nipd = String(data[i][2]).trim();
       var bintang = Number(data[i][16]) || 0;
+      var soalKey = (Number(data[i][6]) || 0) + '-' + (Number(data[i][7]) || 0);
       
       if (!siswaMap[nipd]) {
         siswaMap[nipd] = {
@@ -307,19 +311,26 @@ function getGameLeaderboard_(gameId, kelas) {
           nama: data[i][3],
           kelas: data[i][4],
           total_bintang: 0,
-          total_soal: 0
+          total_soal: 0,
+          soal: {}
         };
       }
       
-      siswaMap[nipd].total_bintang += bintang;
-      siswaMap[nipd].total_soal++;
+      var rec = siswaMap[nipd].soal;
+      if (rec[soalKey] === undefined || rec[soalKey] < bintang) rec[soalKey] = bintang;
     }
   }
   
   // Convert ke array dan sort
   var leaderboard = [];
   for (var key in siswaMap) {
-    leaderboard.push(siswaMap[key]);
+    var it = siswaMap[key];
+    for (var k in it.soal) {
+      it.total_bintang += it.soal[k];
+      it.total_soal++;
+    }
+    delete it.soal;
+    leaderboard.push(it);
   }
   
   leaderboard.sort(function(a, b) {
@@ -329,10 +340,11 @@ function getGameLeaderboard_(gameId, kelas) {
     return b.total_soal - a.total_soal;
   });
   
-  // Ambil top 10
+  // Beri peringkat; kembalikan semua agar baris siswa login selalu ada
+  for (var r = 0; r < leaderboard.length; r++) leaderboard[r].rank = r + 1;
   return {
     ok: true,
-    leaderboard: leaderboard.slice(0, 10)
+    leaderboard: leaderboard
   };
 }
 

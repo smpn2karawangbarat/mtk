@@ -261,18 +261,28 @@ function toFractionHTML(num, den) {
 // Convert decimal to fraction
 function decimalToFraction(decimal) {
   const tolerance = 1.0E-6;
-  let num = 1;
-  let den = 1;
+  const sign = decimal < 0 ? -1 : 1;
+  const target = Math.abs(decimal);
   
-  for (let i = 2; i <= 20; i++) {
-    if (Math.abs(decimal - Math.round(decimal * i) / i) < tolerance) {
-      num = Math.round(decimal * i);
-      den = i;
-      break;
-    }
+  // Continued fraction: h/k = konvergen terbaik
+  let h1 = 1, h0 = 0;
+  let k1 = 0, k0 = 1;
+  let b = target;
+  
+  for (let i = 0; i < 40; i++) {
+    const a = Math.floor(b);
+    const h2 = a * h1 + h0;
+    const k2 = a * k1 + k0;
+    h0 = h1; h1 = h2;
+    k0 = k1; k1 = k2;
+    
+    if (Math.abs(target - h1 / k1) < tolerance) break;
+    const frac = b - a;
+    if (frac < 1e-12) break;
+    b = 1 / frac;
   }
   
-  return { num, den };
+  return { num: sign * h1, den: k1 };
 }
 
 // Format terms to HTML with fractions
