@@ -365,7 +365,7 @@
         
         <div class="input-group">
           <label class="input-label">Nama:</label>
-          <input type="text" id="p1-nama" list="p1-nama-list" placeholder="Ketik nama..." oninput="filterNama(1, this.value)">
+          <input type="text" id="p1-nama" list="p1-nama-list" placeholder="Ketik minimal 3 huruf..." oninput="filterNama(1, this.value)" onchange="handleNamaSelection(1)" disabled>
           <datalist id="p1-nama-list"></datalist>
         </div>
         
@@ -395,7 +395,7 @@
         
         <div class="input-group">
           <label class="input-label">Nama:</label>
-          <input type="text" id="p2-nama" list="p2-nama-list" placeholder="Ketik nama..." oninput="filterNama(2, this.value)">
+          <input type="text" id="p2-nama" list="p2-nama-list" placeholder="Ketik minimal 3 huruf..." oninput="filterNama(2, this.value)" onchange="handleNamaSelection(2)" disabled>
           <datalist id="p2-nama-list"></datalist>
         </div>
         
@@ -432,7 +432,8 @@
       p1: { ready: false, token: null, siswa: null },
       p2: { ready: false, token: null, siswa: null },
       allSiswa: [],
-      kelasList: []
+      kelasList: [],
+      duplicatePlayers: false
     };
     
     // Load initial data
@@ -497,21 +498,24 @@
       if (!kelas) return;
       
       try {
-        const res = await fetch(API_URL + '?action=siswa_list&kelas=' + encodeURIComponent(kelas));
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({
+            action: 'siswa_list',
+            kelas: kelas
+          })
+        });
         const data = await res.json();
         
         if (data.ok && data.siswa) {
-          const datalist = document.getElementById(`p${player}-nama-list`);
-          datalist.innerHTML = '';
-          
-          data.siswa.slice(0, 5).forEach(s => {
-            const opt = document.createElement('option');
-            opt.value = s.nama;
-            opt.dataset.nipd = s.nipd;
-            datalist.appendChild(opt);
-          });
-          
           gameState[`p${player}AllSiswa`] = data.siswa;
+          
+          // Clear and enable nama input
+          const namaInput = document.getElementById(`p${player}-nama`);
+          namaInput.disabled = false;
+          namaInput.value = '';
+          namaInput.placeholder = 'Ketik minimal 3 huruf...';
         }
       } catch (err) {
         showToast('Gagal memuat daftar nama: ' + err.message, 'error');
@@ -520,18 +524,23 @@
     
     // Filter nama (autocomplete)
     function filterNama(player, value) {
-      if (!value || value.length < 2) return;
+      const query = value.trim().toUpperCase();
+      const datalist = document.getElementById(`p${player}-nama-list`);
+      datalist.innerHTML = '';
+      
+      // Reset NIPD jika input berubah
+      gameState[`p${player}`].siswa = null;
+      updateReadyState();
+      
+      if (query.length < 3) return;
       
       const kelas = document.getElementById(`p${player}-kelas`).value;
       if (!kelas) return;
       
       const allSiswa = gameState[`p${player}AllSiswa`] || [];
       const filtered = allSiswa.filter(s => 
-        s.nama.toLowerCase().includes(value.toLowerCase())
+        s.nama.toUpperCase().includes(query)
       ).slice(0, 5);
-      
-      const datalist = document.getElementById(`p${player}-nama-list`);
-      datalist.innerHTML = '';
       
       filtered.forEach(s => {
         const opt = document.createElement('option');
@@ -539,6 +548,23 @@
         opt.dataset.nipd = s.nipd;
         datalist.appendChild(opt);
       });
+    }
+    
+    // Handle nama selection
+    function handleNamaSelection(player) {
+      const namaInput = document.getElementById(`p${player}-nama`);
+      const nama = namaInput.value.trim();
+      
+      if (!nama) return;
+      
+      const allSiswa = gameState[`p${player}AllSiswa`] || [];
+      const siswa = allSiswa.find(s => s.nama === nama);
+      
+      if (siswa) {
+        gameState[`p${player}`].siswa = siswa;
+        checkDuplicatePlayers();
+        updateReadyState();
+      }
     }
     
     // Toggle PIN visibility
@@ -565,13 +591,12 @@
         return { ok: false, error: 'Lengkapi semua field' };
       }
       
-      // Find NIPD from nama
-      const allSiswa = gameState[`p${player}AllSiswa`] || [];
-      const siswa = allSiswa.find(s => s.nama === nama);
-      
-      if (!siswa) {
-        return { ok: false, error: 'Nama tidak ditemukan' };
+      // Check if siswa already selected
+      if (!gameState[`p${player}`].siswa) {
+        return { ok: false, error: 'Pilih nama dari daftar yang muncul' };
       }
+      
+      const siswa = gameState[`p${player}`].siswa;
       
       try {
         const res = await fetch(API_URL, {
@@ -596,6 +621,7 @@
           status.className = 'status-badge ready';
           status.textContent = '✅ Siap!';
           
+          checkDuplicatePlayers();
           checkReadyState();
         }
         
@@ -608,7 +634,51 @@
     // Check if both players ready
     function checkReadyState() {
       const btn = document.getElementById('start-btn');
-      btn.disabled = !(gameState.p1.ready && gameState.p2.ready);
+      const canStart = gameState.p1.ready && gameState.p2.ready && !gameState.duplicatePlayers;
+      btn.disabled = !canStart;
+    }
+    
+    // Check duplicate players
+    function checkDuplicatePlayers() {
+      const p1Siswa = gameState.p1.siswa;
+      const p2Siswa = gameState.p2.siswa;
+      
+      if (p1Siswa && p2Siswa && p1Siswa.nipd === p2Siswa.nipd) {
+        gameState.duplicatePlayers = true;
+        showToast('⚠️ Pemain 1 dan Pemain 2 tidak boleh siswa yang sama!', 'error');
+        
+        // Reset p2 status
+        gameState.p2.ready = false;
+        const status2 = document.getElementById('p2-status');
+        status2.className = 'status-badge waiting';
+        status2.textContent = '⏳ Belum Login';
+      } else {
+        gameState.duplicatePlayers = false;
+      }
+      
+      checkReadyState();
+    }
+    
+    // Update ready state after nama selection
+    function updateReadyState() {
+      const p1Nama = document.getElementById('p1-nama').value;
+      const p2Nama = document.getElementById('p2-nama').value;
+      
+      if (!gameState.p1.siswa && p1Nama) {
+        gameState.p1.ready = false;
+        const status1 = document.getElementById('p1-status');
+        status1.className = 'status-badge waiting';
+        status1.textContent = '⏳ Belum Login';
+      }
+      
+      if (!gameState.p2.siswa && p2Nama) {
+        gameState.p2.ready = false;
+        const status2 = document.getElementById('p2-status');
+        status2.className = 'status-badge waiting';
+        status2.textContent = '⏳ Belum Login';
+      }
+      
+      checkReadyState();
     }
     
     // Start duel
@@ -616,6 +686,14 @@
       const btn = document.getElementById('start-btn');
       btn.disabled = true;
       btn.textContent = '⏳ Memvalidasi...';
+      
+      // Check duplicate players before validation
+      if (gameState.duplicatePlayers) {
+        showToast('⚠️ Pemain 1 dan Pemain 2 tidak boleh siswa yang sama!', 'error');
+        btn.disabled = false;
+        btn.textContent = '⚔️ START DUEL!';
+        return;
+      }
       
       // Validate both players
       const v1 = await validatePlayer(1);
@@ -630,6 +708,14 @@
       
       if (!v2.ok) {
         showToast('Pemain 2: ' + v2.error, 'error');
+        btn.disabled = false;
+        btn.textContent = '⚔️ START DUEL!';
+        return;
+      }
+      
+      // Final check: same NIPD
+      if (gameState.p1.siswa.nipd === gameState.p2.siswa.nipd) {
+        showToast('⚠️ Pemain 1 dan Pemain 2 tidak boleh siswa yang sama!', 'error');
         btn.disabled = false;
         btn.textContent = '⚔️ START DUEL!';
         return;
