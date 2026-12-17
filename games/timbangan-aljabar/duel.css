@@ -1,5 +1,5 @@
 /* ========================================
-   DUEL.CSS - Arena Mode Duel
+   DUEL.CSS - Arena Mode Duel (Ringkas)
    ======================================== */
 
 * {
@@ -15,6 +15,73 @@ body {
   overflow: hidden;
   touch-action: none;
   user-select: none;
+}
+
+/* Center Bar (Garis Pembatas) */
+.center-bar {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.9);
+  padding: 8px 12px;
+  border-radius: 20px;
+  z-index: 1000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.arena-container.landscape .center-bar {
+  flex-direction: column;
+}
+
+.center-btn {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  touch-action: manipulation;
+}
+
+.center-btn:active {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.center-btn.exit {
+  background: rgba(239, 68, 68, 0.8);
+}
+
+.center-btn.exit:active {
+  background: rgba(220, 38, 38, 0.9);
+}
+
+.timer {
+  padding: 6px 16px;
+  background: #1f2937;
+  color: white;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-radius: 8px;
+  min-width: 70px;
+  text-align: center;
+}
+
+.timer.warning {
+  background: #ef4444;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 50%, 100% { opacity: 1; }
+  25%, 75% { opacity: 0.7; }
 }
 
 /* Arena Container */
@@ -37,10 +104,8 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 15px;
-  position: relative;
-  overflow-y: auto;
-  touch-action: pan-y;
+  padding: 10px;
+  overflow: hidden;
 }
 
 .player-panel.p1 {
@@ -59,135 +124,104 @@ body {
 
 /* Panel Header */
 .panel-header {
+  margin-bottom: 8px;
+}
+
+.player-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  padding: 10px;
+  padding: 8px 12px;
   background: rgba(0, 0, 0, 0.3);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .player-name {
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
 .player-score {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.score-label {
-  font-size: 0.9rem;
-  opacity: 0.8;
-}
-
-.score-value {
-  font-size: 1.5rem;
+  font-size: 1.3rem;
   font-weight: 800;
   background: rgba(255, 255, 255, 0.2);
-  padding: 5px 15px;
-  border-radius: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
 }
 
-/* Progress Bar */
-.progress-bar {
-  position: relative;
-  height: 30px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 15px;
-  overflow: hidden;
-  margin-bottom: 15px;
+/* Equation Box */
+.equation-box {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  color: #1f2937;
 }
 
-.progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
-  transition: width 0.3s ease;
-  width: 0%;
-}
-
-.progress-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-weight: 700;
-  font-size: 0.95rem;
-  color: white;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-}
-
-/* Equation Display */
 .equation-display {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 15px;
-  padding: 20px;
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 15px;
-  margin-bottom: 15px;
-  min-height: 80px;
-  color: #1f2937;
-  font-size: 1.5rem;
+  gap: 12px;
+  font-size: 1.3rem;
   font-weight: 600;
-}
-
-.eq-side {
-  flex: 1;
-  text-align: center;
+  min-height: 50px;
 }
 
 .eq-equals {
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #6b7280;
 }
 
-/* Step Result */
-.step-result {
-  min-height: 40px;
-  padding: 10px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
-  margin-bottom: 15px;
+.step-eq {
+  min-height: 30px;
+  margin-top: 8px;
+  padding: 6px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 6px;
   text-align: center;
-  font-size: 1rem;
-  color: #fef3c7;
+  font-size: 0.9rem;
+  color: #1e40af;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.step-result.success {
-  background: rgba(16, 185, 129, 0.3);
+.step-eq:empty {
+  display: none;
+}
+
+.step-eq.success {
+  background: rgba(16, 185, 129, 0.2);
+  color: #065f46;
   animation: pulse 0.5s ease;
 }
 
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
+  50% { transform: scale(1.03); }
 }
 
-/* Controls Grid */
-.controls-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 15px;
+/* Controls */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.op-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .op-btn {
-  padding: 15px;
-  font-size: 1.5rem;
+  flex: 1;
+  padding: 12px;
+  font-size: 1.3rem;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.9);
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
   color: #1f2937;
@@ -205,21 +239,15 @@ body {
   box-shadow: 0 4px 12px rgba(251, 191, 36, 0.5);
 }
 
-/* Stepper Container */
-.stepper-container {
-  margin-bottom: 15px;
-}
-
 .stepper-row {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 8px;
+  display: flex;
   align-items: center;
+  gap: 6px;
 }
 
-.stepper-btn {
-  padding: 12px 8px;
-  font-size: 0.9rem;
+.arrow-btn {
+  padding: 10px 14px;
+  font-size: 1.2rem;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.85);
   border: none;
@@ -230,171 +258,59 @@ body {
   touch-action: manipulation;
 }
 
-.stepper-btn:active {
+.arrow-btn:active {
   transform: scale(0.95);
   background: rgba(255, 255, 255, 1);
 }
 
-.value-input {
-  padding: 12px 8px;
+.value-display {
+  flex: 1;
+  padding: 10px;
   font-size: 1.1rem;
   font-weight: 700;
   text-align: center;
-  border: 3px solid rgba(255, 255, 255, 0.5);
-  border-radius: 8px;
   background: rgba(255, 255, 255, 0.95);
+  border-radius: 8px;
   color: #1f2937;
-  -moz-appearance: textfield;
+  min-width: 60px;
 }
 
-.value-input::-webkit-outer-spin-button,
-.value-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-/* Fraction Input */
-.fraction-input {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
-  margin-bottom: 15px;
-}
-
-.fraction-input label {
+.value-type-btn {
+  padding: 10px 12px;
+  font-size: 0.85rem;
   font-weight: 600;
-  font-size: 0.9rem;
+  background: rgba(255, 255, 255, 0.75);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #1f2937;
+  touch-action: manipulation;
+  white-space: nowrap;
 }
 
-.frac-num,
-.frac-den {
-  width: 60px;
-  padding: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  text-align: center;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-radius: 6px;
+.value-type-btn:active {
+  transform: scale(0.95);
   background: rgba(255, 255, 255, 0.9);
-  color: #1f2937;
-  -moz-appearance: textfield;
 }
 
-.frac-num::-webkit-outer-spin-button,
-.frac-num::-webkit-inner-spin-button,
-.frac-den::-webkit-outer-spin-button,
-.frac-den::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.apply-frac-btn {
-  padding: 8px 16px;
-  font-size: 0.9rem;
+.apply-btn {
+  padding: 10px 16px;
+  font-size: 0.95rem;
   font-weight: 700;
   background: #10b981;
   color: white;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
   touch-action: manipulation;
+  white-space: nowrap;
 }
 
-.apply-frac-btn:active {
+.apply-btn:active {
   transform: scale(0.95);
   background: #059669;
-}
-
-/* Rotate Button */
-.rotate-btn {
-  padding: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.3);
-  color: white;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s;
-  touch-action: manipulation;
-}
-
-.rotate-btn:active {
-  transform: scale(0.95);
-  background: rgba(255, 255, 255, 0.4);
-}
-
-/* Top Controls */
-.top-controls {
-  position: fixed;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-  z-index: 1000;
-  background: rgba(0, 0, 0, 0.8);
-  padding: 10px 15px;
-  border-radius: 20px;
-}
-
-.timer {
-  padding: 8px 20px;
-  background: #1f2937;
-  color: white;
-  font-size: 1.2rem;
-  font-weight: 700;
-  border-radius: 10px;
-  min-width: 80px;
-  text-align: center;
-}
-
-.timer.warning {
-  background: #ef4444;
-  animation: blink 1s infinite;
-}
-
-@keyframes blink {
-  0%, 50%, 100% { opacity: 1; }
-  25%, 75% { opacity: 0.7; }
-}
-
-.layout-toggle {
-  padding: 8px 16px;
-  background: #3b82f6;
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  touch-action: manipulation;
-}
-
-.layout-toggle:active {
-  transform: scale(0.95);
-  background: #2563eb;
-}
-
-.exit-btn {
-  padding: 8px 16px;
-  background: #ef4444;
-  color: white;
-  border: none;
-  border-radius: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  touch-action: manipulation;
-}
-
-.exit-btn:active {
-  transform: scale(0.95);
-  background: #dc2626;
 }
 
 /* Modal */
@@ -500,7 +416,7 @@ body {
   background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
 }
 
-/* Fraction Display in Equation */
+/* Fraction Display */
 .frac {
   display: inline-flex;
   flex-direction: column;
@@ -518,60 +434,36 @@ body {
   padding: 0 4px;
 }
 
-/* Success Animation */
-.success-icon {
-  font-size: 4rem;
-  animation: bounce 0.6s ease;
-}
-
-@keyframes bounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-20px); }
-}
-
-/* Mobile Portrait (Atas-Bawah) */
+/* Responsive */
 @media (max-width: 768px) and (orientation: portrait) {
   .arena-container {
     flex-direction: column;
   }
   
-  .player-panel {
-    max-height: 50vh;
-  }
-  
-  .layout-toggle {
-    display: none;
-  }
-  
-  .equation-display {
-    font-size: 1.2rem;
-  }
-  
-  .controls-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  
-  .stepper-row {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  
-  .stepper-row .value-input {
-    grid-column: span 2;
-  }
-}
-
-/* Tablet/Laptop/IFP (Kiri-Kanan) */
-@media (min-width: 769px), (orientation: landscape) {
-  .arena-container {
+  .center-bar {
     flex-direction: row;
   }
   
-  .player-panel {
-    max-width: 50vw;
+  .equation-display {
+    font-size: 1.1rem;
+  }
+  
+  .op-btn {
+    padding: 10px;
+    font-size: 1.2rem;
   }
 }
 
-/* Hide spin buttons in Firefox */
-input[type="number"] {
-  -moz-appearance: textfield;
+@media (min-width: 769px), (orientation: landscape) {
+  .arena-container.landscape {
+    flex-direction: row;
+  }
+  
+  .arena-container.landscape .center-bar {
+    flex-direction: column;
+  }
+  
+  .arena-container.landscape .player-panel.rotated {
+    transform: rotate(0deg);
+  }
 }

@@ -7,119 +7,86 @@
   <link rel="stylesheet" href="duel.css">
 </head>
 <body>
-  <div id="arena-container" class="arena-container">
+  <!-- Bar Kontrol Tengah -->
+  <div class="center-bar" id="center-bar">
+    <button class="center-btn" id="rotate-top-btn" title="Putar Panel Atas">🔄</button>
+    <div class="timer" id="timer">0:00</div>
+    <button class="center-btn" id="layout-toggle" title="Ganti Layout">◫</button>
+    <button class="center-btn exit" id="exit-btn" title="Keluar">✕</button>
+  </div>
+  
+  <div id="arena-container" class="arena-container portrait">
     <!-- Player 1 Panel (Biru) -->
-    <div class="player-panel p1" id="p1-panel">
+    <div class="player-panel p1 rotated" id="p1-panel">
       <div class="panel-header">
-        <div class="player-name" id="p1-name">Pemain 1</div>
-        <div class="player-score">
-          <span class="score-label">Skor:</span>
-          <span class="score-value" id="p1-score">0</span>
+        <div class="player-info">
+          <span class="player-name" id="p1-name">Pemain 1</span>
+          <span class="player-score" id="p1-score">0</span>
         </div>
       </div>
       
-      <div class="progress-bar">
-        <div class="progress-fill" id="p1-progress"></div>
-        <div class="progress-text" id="p1-progress-text">0/0</div>
+      <div class="equation-box">
+        <div class="equation-display" id="p1-equation">
+          <span id="p1-left">x + 5</span>
+          <span class="eq-equals">=</span>
+          <span id="p1-right">12</span>
+        </div>
+        <div class="step-eq" id="p1-step"></div>
       </div>
       
-      <div class="equation-display" id="p1-equation">
-        <div class="eq-side" id="p1-left">x + 5</div>
-        <div class="eq-equals">=</div>
-        <div class="eq-side" id="p1-right">12</div>
-      </div>
-      
-      <div class="step-result" id="p1-step"></div>
-      
-      <div class="controls-grid">
-        <button class="op-btn" data-op="+" data-player="1">+</button>
-        <button class="op-btn" data-op="-" data-player="1">−</button>
-        <button class="op-btn" data-op="×" data-player="1">×</button>
-        <button class="op-btn" data-op="÷" data-player="1">÷</button>
-      </div>
-      
-      <div class="stepper-container">
+      <div class="controls">
+        <div class="op-row">
+          <button class="op-btn" data-op="+" data-player="1">+</button>
+          <button class="op-btn" data-op="-" data-player="1">−</button>
+          <button class="op-btn" data-op="×" data-player="1">×</button>
+          <button class="op-btn" data-op="÷" data-player="1">÷</button>
+        </div>
+        
         <div class="stepper-row">
-          <button class="stepper-btn" data-player="1" data-action="dec-10">-10</button>
-          <button class="stepper-btn" data-player="1" data-action="dec-5">-5</button>
-          <button class="stepper-btn" data-player="1" data-action="dec-1">-1</button>
-          <input type="number" class="value-input" id="p1-value" value="1">
-          <button class="stepper-btn" data-player="1" data-action="inc-1">+1</button>
-          <button class="stepper-btn" data-player="1" data-action="inc-5">+5</button>
-          <button class="stepper-btn" data-player="1" data-action="inc-10">+10</button>
+          <button class="arrow-btn" data-player="1" data-action="dec">◀</button>
+          <span class="value-display" id="p1-value">1</span>
+          <button class="arrow-btn" data-player="1" data-action="inc">▶</button>
+          <button class="value-type-btn" id="p1-type" data-player="1">angka</button>
+          <button class="apply-btn" data-player="1">Terapkan</button>
         </div>
       </div>
-      
-      <div class="fraction-input" id="p1-fraction">
-        <label>Pecahan:</label>
-        <input type="number" class="frac-num" id="p1-frac-num" placeholder="a" value="1">
-        <span>/</span>
-        <input type="number" class="frac-den" id="p1-frac-den" placeholder="b" value="2">
-        <button class="apply-frac-btn" data-player="1">OK</button>
-      </div>
-      
-      <button class="rotate-btn" id="p1-rotate">🔄 Putar 180°</button>
     </div>
     
     <!-- Player 2 Panel (Merah) -->
     <div class="player-panel p2" id="p2-panel">
       <div class="panel-header">
-        <div class="player-name" id="p2-name">Pemain 2</div>
-        <div class="player-score">
-          <span class="score-label">Skor:</span>
-          <span class="score-value" id="p2-score">0</span>
+        <div class="player-info">
+          <span class="player-name" id="p2-name">Pemain 2</span>
+          <span class="player-score" id="p2-score">0</span>
         </div>
       </div>
       
-      <div class="progress-bar">
-        <div class="progress-fill" id="p2-progress"></div>
-        <div class="progress-text" id="p2-progress-text">0/0</div>
+      <div class="equation-box">
+        <div class="equation-display" id="p2-equation">
+          <span id="p2-left">x + 5</span>
+          <span class="eq-equals">=</span>
+          <span id="p2-right">12</span>
+        </div>
+        <div class="step-eq" id="p2-step"></div>
       </div>
       
-      <div class="equation-display" id="p2-equation">
-        <div class="eq-side" id="p2-left">x + 5</div>
-        <div class="eq-equals">=</div>
-        <div class="eq-side" id="p2-right">12</div>
-      </div>
-      
-      <div class="step-result" id="p2-step"></div>
-      
-      <div class="controls-grid">
-        <button class="op-btn" data-op="+" data-player="2">+</button>
-        <button class="op-btn" data-op="-" data-player="2">−</button>
-        <button class="op-btn" data-op="×" data-player="2">×</button>
-        <button class="op-btn" data-op="÷" data-player="2">÷</button>
-      </div>
-      
-      <div class="stepper-container">
+      <div class="controls">
+        <div class="op-row">
+          <button class="op-btn" data-op="+" data-player="2">+</button>
+          <button class="op-btn" data-op="-" data-player="2">−</button>
+          <button class="op-btn" data-op="×" data-player="2">×</button>
+          <button class="op-btn" data-op="÷" data-player="2">÷</button>
+        </div>
+        
         <div class="stepper-row">
-          <button class="stepper-btn" data-player="2" data-action="dec-10">-10</button>
-          <button class="stepper-btn" data-player="2" data-action="dec-5">-5</button>
-          <button class="stepper-btn" data-player="2" data-action="dec-1">-1</button>
-          <input type="number" class="value-input" id="p2-value" value="1">
-          <button class="stepper-btn" data-player="2" data-action="inc-1">+1</button>
-          <button class="stepper-btn" data-player="2" data-action="inc-5">+5</button>
-          <button class="stepper-btn" data-player="2" data-action="inc-10">+10</button>
+          <button class="arrow-btn" data-player="2" data-action="dec">◀</button>
+          <span class="value-display" id="p2-value">1</span>
+          <button class="arrow-btn" data-player="2" data-action="inc">▶</button>
+          <button class="value-type-btn" id="p2-type" data-player="2">angka</button>
+          <button class="apply-btn" data-player="2">Terapkan</button>
         </div>
       </div>
-      
-      <div class="fraction-input" id="p2-fraction">
-        <label>Pecahan:</label>
-        <input type="number" class="frac-num" id="p2-frac-num" placeholder="a" value="1">
-        <span>/</span>
-        <input type="number" class="frac-den" id="p2-frac-den" placeholder="b" value="2">
-        <button class="apply-frac-btn" data-player="2">OK</button>
-      </div>
-      
-      <button class="rotate-btn" id="p2-rotate">🔄 Putar 180°</button>
     </div>
-  </div>
-  
-  <!-- Timer & Layout Toggle -->
-  <div class="top-controls">
-    <div class="timer" id="timer">0:00</div>
-    <button class="layout-toggle" id="layout-toggle">⇅ Ganti Layout</button>
-    <button class="exit-btn" id="exit-btn">✕ Keluar</button>
   </div>
   
   <!-- Modal Selesai -->

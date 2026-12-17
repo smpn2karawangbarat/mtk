@@ -7,8 +7,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTX
 // Game State
 let duelState = {
   config: null,
-  p1: { score: 0, currentSoal: null, state: null, selectedOp: null, soalIndex: 0, logs: [] },
-  p2: { score: 0, currentSoal: null, state: null, selectedOp: null, soalIndex: 0, logs: [] },
+  p1: { score: 0, currentSoal: null, state: null, selectedOp: null, soalIndex: 0, logs: [], valueType: 'num', currentValue: 1 },
+  p2: { score: 0, currentSoal: null, state: null, selectedOp: null, soalIndex: 0, logs: [], valueType: 'num', currentValue: 1 },
   startTime: null,
   timerInterval: null,
   finished: false,
@@ -62,20 +62,19 @@ function setupEventListeners() {
     container.classList.toggle('landscape');
   });
   
+  // Rotate top panel
+  document.getElementById('rotate-top-btn').addEventListener('click', () => {
+    const container = document.getElementById('arena-container');
+    if (container.classList.contains('portrait')) {
+      document.getElementById('p1-panel').classList.toggle('rotated');
+    }
+  });
+  
   // Exit button
   document.getElementById('exit-btn').addEventListener('click', () => {
     if (confirm('Keluar dari duel? Progres akan disimpan.')) {
       finishDuel();
     }
-  });
-  
-  // Rotate buttons
-  document.getElementById('p1-rotate').addEventListener('click', () => {
-    document.getElementById('p1-panel').classList.toggle('rotated');
-  });
-  
-  document.getElementById('p2-rotate').addEventListener('click', () => {
-    document.getElementById('p2-panel').classList.toggle('rotated');
   });
   
   // Operation buttons
@@ -87,8 +86,8 @@ function setupEventListeners() {
     });
   });
   
-  // Stepper buttons
-  document.querySelectorAll('.stepper-btn').forEach(btn => {
+  // Arrow buttons (stepper)
+  document.querySelectorAll('.arrow-btn').forEach(btn => {
     btn.addEventListener('click', function() {
       const player = this.dataset.player;
       const action = this.dataset.action;
@@ -96,20 +95,19 @@ function setupEventListeners() {
     });
   });
   
-  // Value input enter
-  document.getElementById('p1-value').addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') applyOperation(1);
-  });
-  
-  document.getElementById('p2-value').addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') applyOperation(2);
-  });
-  
-  // Fraction apply
-  document.querySelectorAll('.apply-frac-btn').forEach(btn => {
+  // Value type toggle
+  document.querySelectorAll('.value-type-btn').forEach(btn => {
     btn.addEventListener('click', function() {
       const player = this.dataset.player;
-      applyFraction(player);
+      toggleValueType(player);
+    });
+  });
+  
+  // Apply button
+  document.querySelectorAll('.apply-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const player = this.dataset.player;
+      applyOperation(player);
     });
   });
   
@@ -157,7 +155,6 @@ function loadNextSoal(player) {
   
   // Update UI
   updateEquationDisplay(player);
-  updateProgress(player);
   
   // Clear step result
   document.getElementById(`p${player}-step`).textContent = '';
@@ -176,20 +173,6 @@ function updateEquationDisplay(player) {
   document.getElementById(`p${player}-right`).innerHTML = rightHTML;
 }
 
-// Update progress
-function updateProgress(player) {
-  const p = duelState[`p${player}`];
-  const total = duelState.config.mode === 'target' ? duelState.config.param : '∞';
-  const current = p.soalIndex;
-  
-  document.getElementById(`p${player}-progress-text`).textContent = `${current}/${total}`;
-  
-  if (duelState.config.mode === 'target') {
-    const percent = (current / duelState.config.param) * 100;
-    document.getElementById(`p${player}-progress`).style.width = percent + '%';
-  }
-}
-
 // Select operation
 function selectOperation(player, op) {
   const p = duelState[`p${player}`];
@@ -199,54 +182,51 @@ function selectOperation(player, op) {
   document.querySelectorAll(`.op-btn[data-player="${player}"]`).forEach(btn => {
     btn.classList.toggle('selected', btn.dataset.op === op);
   });
-  
-  // Auto-apply if value is ready
-  const valueInput = document.getElementById(`p${player}-value`);
-  if (valueInput.value && valueInput.value !== '0') {
-    applyOperation(player);
-  }
 }
 
-// Handle stepper
+// Toggle value type (angka / variabel x)
+function toggleValueType(player) {
+  const p = duelState[`p${player}`];
+  p.valueType = p.valueType === 'num' ? 'x' : 'num';
+  
+  const btn = document.getElementById(`p${player}-type`);
+  btn.textContent = p.valueType === 'num' ? 'angka' : 'variabel x';
+  
+  // Reset value
+  p.currentValue = p.valueType === 'num' ? 1 : 1;
+  updateValueDisplay(player);
+}
+
+// Handle stepper (◀ ▶)
 function handleStepper(player, action) {
-  const input = document.getElementById(`p${player}-value`);
-  let value = parseInt(input.value) || 0;
-  
-  switch(action) {
-    case 'dec-10': value -= 10; break;
-    case 'dec-5': value -= 5; break;
-    case 'dec-1': value -= 1; break;
-    case 'inc-1': value += 1; break;
-    case 'inc-5': value += 5; break;
-    case 'inc-10': value += 10; break;
-  }
-  
-  input.value = value;
-  
-  // Auto-apply if operation selected
   const p = duelState[`p${player}`];
-  if (p.selectedOp) {
-    applyOperation(player);
+  
+  if (action === 'dec') {
+    if (p.valueType === 'num') {
+      p.currentValue = Math.max(-10, p.currentValue - 1);
+    } else {
+      p.currentValue = Math.max(-10, p.currentValue - 1);
+    }
+  } else if (action === 'inc') {
+    if (p.valueType === 'num') {
+      p.currentValue = Math.min(10, p.currentValue + 1);
+    } else {
+      p.currentValue = Math.min(10, p.currentValue + 1);
+    }
   }
+  
+  updateValueDisplay(player);
 }
 
-// Apply fraction
-function applyFraction(player) {
-  const num = parseInt(document.getElementById(`p${player}-frac-num`).value) || 1;
-  const den = parseInt(document.getElementById(`p${player}-frac-den`).value) || 2;
-  
-  if (den === 0) {
-    showStepResult(player, '❌ Penyebut tidak boleh 0');
-    return;
-  }
-  
-  const value = num / den;
-  document.getElementById(`p${player}-value`).value = value;
-  
-  // Auto-apply if operation selected
+// Update value display
+function updateValueDisplay(player) {
   const p = duelState[`p${player}`];
-  if (p.selectedOp) {
-    applyOperation(player);
+  const display = document.getElementById(`p${player}-value`);
+  
+  if (p.valueType === 'num') {
+    display.textContent = p.currentValue;
+  } else {
+    display.textContent = p.currentValue === 1 ? 'x' : p.currentValue === -1 ? '-x' : p.currentValue + 'x';
   }
 }
 
@@ -259,15 +239,16 @@ function applyOperation(player) {
     return;
   }
   
-  const value = parseFloat(document.getElementById(`p${player}-value`).value);
+  const value = p.currentValue;
+  const isX = p.valueType === 'x';
   
-  if (isNaN(value) || value === 0) {
+  if (value === 0) {
     showStepResult(player, '❌ Nilai tidak boleh 0');
     return;
   }
   
-  // Apply operation (always to constant, not x)
-  const newState = applyOperation_internal(p.state, p.selectedOp, value, false);
+  // Apply operation
+  const newState = applyOperation_internal(p.state, p.selectedOp, value, isX);
   
   if (!newState) {
     showStepResult(player, '❌ Operasi tidak valid');
@@ -279,7 +260,8 @@ function applyOperation(player) {
   
   // Show step result
   const opSymbol = p.selectedOp;
-  showStepResult(player, `Kedua ruas ${opSymbol} ${value}`, true);
+  const valStr = isX ? (value === 1 ? 'x' : value === -1 ? '-x' : value + 'x') : value;
+  showStepResult(player, `Kedua ruas ${opSymbol} ${valStr}`, true);
   
   // Check if solved
   if (isSolved(p.state)) {
@@ -446,8 +428,8 @@ async function sendLogsToBackend(winner) {
     kelas: duelState.config.p1.siswa.kelas,
     game_id: 'timbangan_aljabar',
     mode: 'duel_' + duelState.config.mode,
-    bintang: 4, // Simplified
-    langkah: 2, // Simplified
+    bintang: 4,
+    langkah: 2,
     durasi: Math.floor((log.timestamp - duelState.startTime) / 1000),
     pelanggaran: 0,
     nipd_lawan: duelState.config.p2.siswa.nipd,
@@ -461,8 +443,8 @@ async function sendLogsToBackend(winner) {
     kelas: duelState.config.p2.siswa.kelas,
     game_id: 'timbangan_aljabar',
     mode: 'duel_' + duelState.config.mode,
-    bintang: 4, // Simplified
-    langkah: 2, // Simplified
+    bintang: 4,
+    langkah: 2,
     durasi: Math.floor((log.timestamp - duelState.startTime) / 1000),
     pelanggaran: 0,
     nipd_lawan: duelState.config.p1.siswa.nipd,
@@ -485,7 +467,6 @@ async function sendLogsToBackend(winner) {
     const data = await response.json();
     
     if (data.ok) {
-      // Clear localStorage cache
       localStorage.removeItem('duel_cache');
     }
   } catch (err) {
