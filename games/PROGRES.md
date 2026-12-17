@@ -1,6 +1,6 @@
 # PROGRES - Portal Game (`games/`)
 
-Terakhir diperbarui: 2026-12-16
+Terakhir diperbarui: 2026-12-17
 
 ## Status Game 1: Timbangan Aljabar (Solve It!)
 
@@ -8,7 +8,7 @@ Terakhir diperbarui: 2026-12-16
 - Game Hub (`index.html`) dengan pilihan tema warna dan suara
 - Login siswa (`auth.html`): pilih kelas dan nama, PIN divalidasi di server, ada pembatasan percobaan salah
 - Pemilihan level (`level-select`): 5 level, level terbuka bertahap
-- Arena game: timbangan SVG, operasi + - Ã— Ã· dengan stepper, riwayat langkah, undo
+- Arena game: timbangan SVG, operasi + - × ÷ dengan stepper, riwayat langkah, undo
 - Generator soal 5 level (1 langkah, bilangan negatif, 2 langkah, pecahan, variabel di dua ruas)
 - Soal unik per perangkat (riwayat soal disimpan di localStorage)
 - Penggabungan langkah berurutan (operasi yang sama dihitung 1 langkah)
@@ -16,17 +16,25 @@ Terakhir diperbarui: 2026-12-16
 - Refresh soal maksimal 3 kali per soal
 - Sistem 4 bintang berdasarkan jumlah langkah dan target waktu
 - Tombol Tunda: simpan progres dan lanjutkan nanti
-- Modal selesai level setelah Soal ke-10: total bintang (maks 40), tombol "Lanjut ke Level [X+1] â†’" dan "Kembali ke Menu Level"; di Level 5 hanya tombol menu plus pesan Mode Bebas Pilih Level
+- Modal selesai level setelah Soal ke-10: total bintang (maks 40), tombol "Lanjut ke Level [X+1] →" dan "Kembali ke Menu Level"; di Level 5 hanya tombol menu plus pesan Mode Bebas Pilih Level
 - Perbaikan bintang setelah semua level tamat (mode ulang)
 - Anti-curang ringan (log only): deteksi pindah tab, blokir klik kanan, salin, dan shortcut DevTools
 - Leaderboard antar siswa
 - Dashboard admin untuk guru (`admin.html`) dengan validasi PIN admin di server
 - Backend: `gas-backend/Games.gs`, log ke sheet `Log_Game`
 
+### WIP: Mode Duel (Phase 1 - Partial)
+- **Backend**: Tambah kolom `NIPD_Lawan` (S) dan `Winner` (T) di Log_Game ✅
+- **Duel Setup**: Layar setup dengan pilihan mode (Waktu/Soal), login 2 pemain, validasi PIN ✅
+- **Arena Duel**: Split-view, multi-touch, game logic (belum selesai)
+- **Admin Filter**: Filter & sort untuk kolom baru (belum selesai)
+- **Game Hub**: Tombol Mode Duel (belum selesai)
+
 ### Perlu Dicek / Belum Dilakukan
 - Uji manual modal selesai level di HP (Level 1-4 dan Level 5)
 - Uji end-to-end endpoint GAS setelah deploy
 - Soft launch ke 1-2 kelas lalu kumpulkan masukan
+- **Mode Duel**: Arena game, batch logging, admin updates
 
 ## Rencana Game 2
 

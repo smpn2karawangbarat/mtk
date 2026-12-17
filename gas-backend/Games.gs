@@ -36,13 +36,27 @@ function gameSheet_(sheetName) {
   // Auto-create Log_Game jika belum ada
   if (!sh && sheetName === 'Log_Game') {
     sh = ss.insertSheet(sheetName);
-    sh.getRange('A1:R1').setValues([[
+    sh.getRange('A1:T1').setValues([[
       'Timestamp', 'Game_Session_ID', 'NIPD', 'Nama_Lengkap', 'Kelas',
       'Nama_Game', 'Level', 'Soal_Ke', 'Soal', 'Jawaban_Benar',
       'Jawaban_Siswa', 'Jumlah_Langkah', 'Langkah_Optimal', 'Durasi_Detik',
-      'Hint_Dipakai', 'Status', 'Bintang', 'Log_Pelanggaran'
+      'Hint_Dipakai', 'Status', 'Bintang', 'Log_Pelanggaran',
+      'NIPD_Lawan', 'Winner'  // Kolom S & T untuk mode duel
     ]]);
-    sh.getRange('A1:R1').setFontWeight('bold');
+    sh.getRange('A1:T1').setFontWeight('bold');
+  }
+  
+  // Auto-add kolom baru jika sheet sudah ada tapi belum punya kolom S & T
+  if (sh && sheetName === 'Log_Game') {
+    var lastCol = sh.getLastColumn();
+    if (lastCol < 20) {
+      var headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+      if (headers.indexOf('NIPD_Lawan') === -1) {
+        sh.getRange(1, 19).setValue('NIPD_Lawan');
+        sh.getRange(1, 20).setValue('Winner');
+        sh.getRange(1, 19, 1, 2).setFontWeight('bold');
+      }
+    }
   }
   
   return sh;
@@ -120,7 +134,7 @@ function logGameActivity_(token, payload) {
   // Gunakan game spreadsheet terpisah
   var sh = gameSheet_('Log_Game');
   
-  // Append row
+  // Append row dengan 2 kolom baru (NIPD_Lawan, Winner)
   var row = [
     ts_(),
     payload.game_session_id || session.gameSessionId,
@@ -139,7 +153,9 @@ function logGameActivity_(token, payload) {
     payload.hint_dipakai || 0,
     payload.status || '',
     payload.bintang || 0,
-    payload.log_pelanggaran || ''
+    payload.log_pelanggaran || '',
+    payload.nipd_lawan || '-',      // Kolom S
+    payload.winner || '-'            // Kolom T
   ];
   
   sh.appendRow(row);
