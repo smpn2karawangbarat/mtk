@@ -104,7 +104,20 @@
         </div>
       </div>
       <div class="winner-text" id="winner-text"></div>
-      <button class="modal-btn" onclick="window.location.href='duel-setup.html'">Setup Duel Baru</button>
+      
+      <!-- Rematch Section -->
+      <div class="rematch-section">
+        <button class="modal-btn rematch-main" id="rematch-same">🔄 Rematch (Mode Sama)</button>
+        
+        <div class="mode-switch" id="mode-switch">
+          <p class="mode-switch-label" id="mode-switch-label">Atau ganti mode:</p>
+          <div class="mode-options" id="mode-options">
+            <!-- Filled by JS -->
+          </div>
+        </div>
+      </div>
+      
+      <button class="modal-btn secondary" onclick="window.location.href='duel-setup.html'">Setup Duel Baru</button>
       <button class="modal-btn secondary" onclick="window.location.href='../index.html'">Kembali ke Hub</button>
     </div>
   </div>

@@ -493,7 +493,89 @@ function showFinishModal(winner) {
     document.getElementById('winner-text').textContent = '🤝 SERI!';
   }
   
+  // Setup rematch buttons
+  setupRematchOptions();
+  
   document.getElementById('finish-modal').classList.add('show');
+}
+
+// Setup rematch options
+function setupRematchOptions() {
+  const currentMode = duelState.config.mode;
+  const currentParam = duelState.config.param;
+  
+  // Rematch same mode button
+  document.getElementById('rematch-same').addEventListener('click', () => {
+    rematchDuel(currentMode, currentParam);
+  });
+  
+  // Mode switch options
+  const modeOptionsContainer = document.getElementById('mode-options');
+  const modeSwitchLabel = document.getElementById('mode-switch-label');
+  
+  if (currentMode === 'time') {
+    // Currently time mode, offer target mode
+    modeSwitchLabel.textContent = '🎯 Atau ganti ke Mode Duel Soal:';
+    modeOptionsContainer.innerHTML = `
+      <button class="mode-option-btn" onclick="rematchDuel('target', 10)">10 Soal</button>
+      <button class="mode-option-btn" onclick="rematchDuel('target', 15)">15 Soal</button>
+      <button class="mode-option-btn" onclick="rematchDuel('target', 20)">20 Soal</button>
+      <button class="mode-option-btn" onclick="rematchDuel('target', 25)">25 Soal</button>
+      <button class="mode-option-btn" onclick="rematchDuel('target', 30)">30 Soal</button>
+    `;
+  } else {
+    // Currently target mode, offer time mode
+    modeSwitchLabel.textContent = '⏱️ Atau ganti ke Mode Duel Waktu:';
+    modeOptionsContainer.innerHTML = `
+      <button class="mode-option-btn" onclick="rematchDuel('time', 120)">2 Menit</button>
+      <button class="mode-option-btn" onclick="rematchDuel('time', 180)">3 Menit</button>
+      <button class="mode-option-btn" onclick="rematchDuel('time', 300)">5 Menit</button>
+      <button class="mode-option-btn" onclick="rematchDuel('time', 420)">7 Menit</button>
+    `;
+  }
+}
+
+// Rematch duel
+function rematchDuel(mode, param) {
+  // Reset game state
+  duelState.p1.score = 0;
+  duelState.p1.soalIndex = 0;
+  duelState.p1.logs = [];
+  duelState.p1.currentSoal = null;
+  duelState.p1.state = null;
+  duelState.p1.selectedOp = null;
+  duelState.p1.valueType = 'num';
+  duelState.p1.currentValue = 1;
+  
+  duelState.p2.score = 0;
+  duelState.p2.soalIndex = 0;
+  duelState.p2.logs = [];
+  duelState.p2.currentSoal = null;
+  duelState.p2.state = null;
+  duelState.p2.selectedOp = null;
+  duelState.p2.valueType = 'num';
+  duelState.p2.currentValue = 1;
+  
+  duelState.finished = false;
+  
+  // Update config
+  duelState.config.mode = mode;
+  duelState.config.param = param;
+  
+  // Hide modal
+  document.getElementById('finish-modal').classList.remove('show');
+  
+  // Reset UI
+  document.getElementById('p1-score').textContent = '0';
+  document.getElementById('p2-score').textContent = '0';
+  document.getElementById('timer').classList.remove('warning');
+  
+  // Clear winner class
+  document.querySelector('.result-card.p1').classList.remove('winner');
+  document.querySelector('.result-card.p2').classList.remove('winner');
+  
+  // Start new duel
+  startDuel();
 }
 
 // Init on load

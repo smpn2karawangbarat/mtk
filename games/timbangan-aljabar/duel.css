@@ -104,6 +104,7 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   padding: 10px;
   overflow: hidden;
 }
@@ -125,6 +126,7 @@ body {
 /* Panel Header */
 .panel-header {
   margin-bottom: 8px;
+  flex-shrink: 0;
 }
 
 .player-info {
@@ -137,12 +139,12 @@ body {
 }
 
 .player-name {
-  font-size: 1rem;
+  font-size: clamp(0.95rem, 2vw, 1.2rem);
   font-weight: 700;
 }
 
 .player-score {
-  font-size: 1.3rem;
+  font-size: clamp(1.2rem, 2.5vw, 1.6rem);
   font-weight: 800;
   background: rgba(255, 255, 255, 0.2);
   padding: 4px 12px;
@@ -156,6 +158,7 @@ body {
   padding: 12px;
   margin-bottom: 8px;
   color: #1f2937;
+  flex-shrink: 0;
 }
 
 .equation-display {
@@ -163,13 +166,13 @@ body {
   justify-content: center;
   align-items: center;
   gap: 12px;
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-size: clamp(1.75rem, 4.2vw, 3.5rem);
+  font-weight: 800;
   min-height: 50px;
 }
 
 .eq-equals {
-  font-size: 1.5rem;
+  font-size: clamp(1.9rem, 4.5vw, 3.8rem);
   font-weight: 700;
   color: #6b7280;
 }
@@ -181,7 +184,7 @@ body {
   background: rgba(59, 130, 246, 0.1);
   border-radius: 6px;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: clamp(0.85rem, 1.8vw, 1.1rem);
   color: #1e40af;
   font-weight: 600;
 }
@@ -206,6 +209,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .op-row {
@@ -216,8 +220,8 @@ body {
 
 .op-btn {
   flex: 1;
-  padding: 12px;
-  font-size: 1.3rem;
+  padding: clamp(10px, 2vw, 16px);
+  font-size: clamp(1.2rem, 2.2vw, 1.8rem);
   font-weight: 700;
   background: rgba(255, 255, 255, 0.9);
   border: none;
@@ -246,8 +250,8 @@ body {
 }
 
 .arrow-btn {
-  padding: 10px 14px;
-  font-size: 1.2rem;
+  padding: clamp(10px, 2vw, 14px) clamp(12px, 2.5vw, 18px);
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
   font-weight: 700;
   background: rgba(255, 255, 255, 0.85);
   border: none;
@@ -265,8 +269,8 @@ body {
 
 .value-display {
   flex: 1;
-  padding: 10px;
-  font-size: 1.1rem;
+  padding: clamp(8px, 1.8vw, 12px);
+  font-size: clamp(1.35rem, 2.8vw, 2.25rem);
   font-weight: 700;
   text-align: center;
   background: rgba(255, 255, 255, 0.95);
@@ -276,8 +280,8 @@ body {
 }
 
 .value-type-btn {
-  padding: 10px 12px;
-  font-size: 0.85rem;
+  padding: clamp(8px, 1.8vw, 12px) clamp(10px, 2vw, 14px);
+  font-size: clamp(0.8rem, 1.6vw, 1rem);
   font-weight: 600;
   background: rgba(255, 255, 255, 0.75);
   border: none;
@@ -295,8 +299,8 @@ body {
 }
 
 .apply-btn {
-  padding: 10px 16px;
-  font-size: 0.95rem;
+  padding: clamp(8px, 1.8vw, 12px) clamp(14px, 2.5vw, 20px);
+  font-size: clamp(0.9rem, 1.8vw, 1.1rem);
   font-weight: 700;
   background: #10b981;
   color: white;
@@ -414,6 +418,65 @@ body {
 
 .modal-btn.secondary {
   background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+}
+
+/* Rematch Section */
+.rematch-section {
+  margin: 20px 0;
+  padding: 20px;
+  background: #f9fafb;
+  border-radius: 12px;
+}
+
+.modal-btn.rematch-main {
+  font-size: 1.2rem;
+  padding: 18px 40px;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  margin-bottom: 15px;
+}
+
+.modal-btn.rematch-main:hover {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+}
+
+.mode-switch {
+  margin-top: 15px;
+}
+
+.mode-switch-label {
+  font-size: 0.95rem;
+  color: #6b7280;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.mode-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.mode-option-btn {
+  padding: 10px 16px;
+  background: white;
+  color: #1f2937;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mode-option-btn:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  transform: translateY(-2px);
+}
+
+.mode-option-btn:active {
+  transform: translateY(0);
 }
 
 /* Fraction Display */
