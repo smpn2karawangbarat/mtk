@@ -12,7 +12,53 @@ var $ = function (id) { return document.getElementById(id); };
 function api(req) {
   return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
     .then(function (r) { return r.json(); })
-    .then(function (d) { if (!d.ok) throw new Error(d.error || 'Terjadi kesalahan.'); return d; });
+    .then(function (d) { 
+      if (!d.ok) {
+        var err = d.error || 'Terjadi kesalahan.';
+        // Deteksi sesi expired
+        if (/sesi tidak valid|sesi berakhir|masukkan pin kembali/i.test(err)) {
+          return handleSessionExpired(req);
+        }
+        throw new Error(err);
+      }
+      return d; 
+    });
+}
+
+// Handle session expired: hapus token lama, minta PIN, retry request
+function handleSessionExpired(originalReq) {
+  if (!S.siswa || !S.siswa.nipd) {
+    throw new Error('Sesi tidak valid atau berakhir. Silakan login ulang.');
+  }
+  
+  // Hapus token lama
+  try {
+    sessionStorage.removeItem('login_' + S.siswa.nipd);
+  } catch (e) {}
+  
+  // Tampilkan modal PIN
+  return mintaPin().then(function (token) {
+    if (!token) {
+      throw new Error('PIN tidak valid atau dibatalkan.');
+    }
+    
+    // Update token di originalReq jika ada
+    if (originalReq.token !== undefined) {
+      originalReq.token = token;
+    }
+    
+    // Retry original request dengan token baru
+    return fetch(API_URL, { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, 
+      body: JSON.stringify(originalReq) 
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { 
+        if (!d.ok) throw new Error(d.error || 'Terjadi kesalahan.'); 
+        return d; 
+      });
+  });
 }
 
 // ========== Toast & Modal ==========
@@ -409,7 +455,37 @@ function renderTugas(d) {
   if (!d.siap) {
     box.appendChild(h('div', { class: 'tg-soft', text: '\u23F3 Perhitungan dan perekapan nilai serta tugas kamu masih dalam proses oleh guru. Silakan cek kembali secara berkala.' }));
   } else {
-    // Kartu Nilai PH dan Rapor (2 kolom sejajar)
+    // Baris Kartu 1: Jumlah, Kelengkapan, Kualitas (3 kolom sejajar)
+    var tugasRow = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px' });
+    
+    // Kartu Jumlah Tugas
+    var jmlCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);border:2px solid #f59e0b;padding:16px;text-align:center' });
+    jmlCard.appendChild(h('div', { text: '📝 Jumlah Tugas', style: 'font-weight:600;margin-bottom:8px;color:#b45309' }));
+    jmlCard.appendChild(h('div', { text: String(d.jml), style: 'font-size:2rem;font-weight:bold;color:#78350f;margin-bottom:4px' }));
+    jmlCard.appendChild(h('div', { text: 'Tugas Dikerjakan', style: 'font-size:0.75rem;color:#b45309;opacity:0.8' }));
+    tugasRow.appendChild(jmlCard);
+    
+    // Kartu Kelengkapan Tugas
+    var kelengkapanCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);border:2px solid #0284c7;padding:16px;text-align:center' });
+    kelengkapanCard.appendChild(h('div', { text: '✅ Kelengkapan', style: 'font-weight:600;margin-bottom:8px;color:#075985' }));
+    kelengkapanCard.appendChild(h('div', {}, [
+      h('span', { class: gredKelas_(d.tugas_gred), text: d.tugas_teks, style: 'font-size:0.9rem' })
+    ]));
+    kelengkapanCard.appendChild(h('div', { text: 'Status Tugas', style: 'font-size:0.75rem;color:#075985;opacity:0.8;margin-top:8px' }));
+    tugasRow.appendChild(kelengkapanCard);
+    
+    // Kartu Kualitas Tugas
+    var kualitasCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);border:2px solid #9333ea;padding:16px;text-align:center' });
+    kualitasCard.appendChild(h('div', { text: '⭐ Kualitas', style: 'font-weight:600;margin-bottom:8px;color:#6b21a8' }));
+    kualitasCard.appendChild(h('div', {}, [
+      h('span', { class: gredKelas_(d.kualitas_gred), text: d.kualitas_teks, style: 'font-size:0.9rem' })
+    ]));
+    kualitasCard.appendChild(h('div', { text: 'Kualitas Tugas', style: 'font-size:0.75rem;color:#6b21a8;opacity:0.8;margin-top:8px' }));
+    tugasRow.appendChild(kualitasCard);
+    
+    box.appendChild(tugasRow);
+    
+    // Baris Kartu 2: PH dan Rapor (2 kolom sejajar)
     var nilaiRow = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px' });
     
     // Kartu PH
@@ -438,18 +514,15 @@ function renderTugas(d) {
     
     box.appendChild(nilaiRow);
     
-    // Rekap Tugas
-    box.appendChild(h('div', { class: 'tg-row' }, [h('div', { class: 'mut', text: 'Jumlah tugas yang kamu kerjakan' }), h('div', { class: 'tg-jml', text: String(d.jml) })]));
-    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Tugas kamu '), h('span', { class: gredKelas_(d.tugas_gred), text: d.tugas_teks })]));
-    box.appendChild(h('div', { class: 'tg-row' }, [document.createTextNode('Kualitas Tugas kamu '), h('span', { class: gredKelas_(d.kualitas_gred), text: d.kualitas_teks })]));
-    
+    // Tindak Lanjut
     if (d.tindak_lanjut) {
-      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut' }), h('br', {})]);
+      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut Guru' }), h('br', {})]);
       linkify_(tl, d.tindak_lanjut);
       tl.style.whiteSpace = 'pre-line';
       box.appendChild(tl);
     }
     
+    // Form Tanggapan/Upaya
     var up = h('div', { class: 'tg-row' });
     up.appendChild(h('b', { text: 'Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
     var isi = h('div', {});
