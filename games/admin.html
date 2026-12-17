@@ -98,18 +98,40 @@
       <!-- Rekap Siswa Table -->
       <div class="section">
         <h2>Rekap Progres Siswa</h2>
+        
+        <div class="table-filters">
+          <input type="text" id="rekap-search" placeholder="🔍 Cari Nama/NIPD..." class="filter-input">
+          <select id="rekap-filter-kelas" class="filter-select">
+            <option value="">Semua Kelas</option>
+            <option value="8.A">8.A</option>
+            <option value="8.B">8.B</option>
+            <option value="8.C">8.C</option>
+            <option value="8.D">8.D</option>
+            <option value="8.E">8.E</option>
+            <option value="8.F">8.F</option>
+          </select>
+          <select id="rekap-filter-level" class="filter-select">
+            <option value="">Semua Level</option>
+            <option value="1">Level 1</option>
+            <option value="2">Level 2</option>
+            <option value="3">Level 3</option>
+            <option value="4">Level 4</option>
+            <option value="5">Level 5</option>
+          </select>
+        </div>
+        
         <div class="table-container">
           <table id="rekap-table">
             <thead>
               <tr>
-                <th>NIPD</th>
-                <th>Nama</th>
-                <th>Kelas</th>
-                <th>Level Tertinggi</th>
-                <th>Total Bintang</th>
-                <th>Total Soal</th>
-                <th>Rata Durasi</th>
-                <th>Pelanggaran</th>
+                <th data-sort="nipd">NIPD <span class="sort-icon">⇅</span></th>
+                <th data-sort="nama">Nama <span class="sort-icon">⇅</span></th>
+                <th data-sort="kelas">Kelas <span class="sort-icon">⇅</span></th>
+                <th data-sort="level">Level Tertinggi <span class="sort-icon">⇅</span></th>
+                <th data-sort="bintang">Total Bintang <span class="sort-icon">⇅</span></th>
+                <th data-sort="soal">Total Soal <span class="sort-icon">⇅</span></th>
+                <th data-sort="durasi">Rata Durasi <span class="sort-icon">⇅</span></th>
+                <th data-sort="pelanggaran">Pelanggaran <span class="sort-icon">⇅</span></th>
               </tr>
             </thead>
             <tbody id="rekap-tbody">
@@ -124,22 +146,50 @@
       <!-- Log Aktivitas -->
       <div class="section">
         <h2>Log Aktivitas Terbaru (50 terakhir)</h2>
+        
+        <div class="table-filters">
+          <input type="text" id="log-search" placeholder="🔍 Cari teks..." class="filter-input">
+          <select id="log-filter-kelas" class="filter-select">
+            <option value="">Semua Kelas</option>
+            <option value="8.A">8.A</option>
+            <option value="8.B">8.B</option>
+            <option value="8.C">8.C</option>
+            <option value="8.D">8.D</option>
+            <option value="8.E">8.E</option>
+            <option value="8.F">8.F</option>
+          </select>
+          <select id="log-filter-mode" class="filter-select">
+            <option value="">Semua Mode</option>
+            <option value="single">Single</option>
+            <option value="duel">Duel</option>
+          </select>
+          <select id="log-filter-winner" class="filter-select">
+            <option value="">Semua Status</option>
+            <option value="MENANG">Menang</option>
+            <option value="KALAH">Kalah</option>
+            <option value="SERI">Seri</option>
+          </select>
+        </div>
+        
         <div class="table-container">
           <table id="log-table">
             <thead>
               <tr>
-                <th>Waktu</th>
-                <th>Nama</th>
-                <th>Kelas</th>
-                <th>Level</th>
-                <th>Soal</th>
-                <th>Bintang</th>
-                <th>Pelanggaran</th>
+                <th data-sort="timestamp">Waktu <span class="sort-icon">⇅</span></th>
+                <th data-sort="nama">Nama <span class="sort-icon">⇅</span></th>
+                <th data-sort="kelas">Kelas <span class="sort-icon">⇅</span></th>
+                <th data-sort="mode">Mode <span class="sort-icon">⇅</span></th>
+                <th data-sort="level">Level <span class="sort-icon">⇅</span></th>
+                <th data-sort="soal">Soal <span class="sort-icon">⇅</span></th>
+                <th data-sort="bintang">Bintang <span class="sort-icon">⇅</span></th>
+                <th data-sort="pelanggaran">Pelanggaran <span class="sort-icon">⇅</span></th>
+                <th data-sort="lawan">NIPD Lawan <span class="sort-icon">⇅</span></th>
+                <th data-sort="winner">Winner <span class="sort-icon">⇅</span></th>
               </tr>
             </thead>
             <tbody id="log-tbody">
               <tr>
-                <td colspan="7" class="loading">Loading...</td>
+                <td colspan="10" class="loading">Loading...</td>
               </tr>
             </tbody>
           </table>

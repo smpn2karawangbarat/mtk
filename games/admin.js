@@ -9,7 +9,10 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzClBrVkGxshhDF6UF_gwTX
 let adminState = {
   loggedIn: false,
   currentGame: 'timbangan_aljabar',
-  currentKelas: 'Semua'
+  currentKelas: 'Semua',
+  rekapData: [],
+  logData: [],
+  sortState: { table: null, column: null, direction: 'asc' }
 };
 
 // Init
@@ -135,11 +138,137 @@ function loadDashboardData(data) {
   document.getElementById('stat-bintang').textContent = data.stats.rata_rata_bintang || 0;
   document.getElementById('stat-pelanggaran').textContent = data.stats.total_pelanggaran || 0;
   
+  // Store raw data
+  adminState.rekapData = data.rekap_siswa || [];
+  adminState.logData = data.log_aktivitas || [];
+  
   // Rekap siswa
-  loadRekapTable(data.rekap_siswa || []);
+  loadRekapTable(adminState.rekapData);
   
   // Log aktivitas
-  loadLogTable(data.log_aktivitas || []);
+  loadLogTable(adminState.logData);
+  
+  // Setup filters
+  setupTableFilters();
+}
+
+// Setup table filters
+function setupTableFilters() {
+  // Rekap search
+  document.getElementById('rekap-search').addEventListener('input', filterRekapTable);
+  document.getElementById('rekap-filter-kelas').addEventListener('change', filterRekapTable);
+  document.getElementById('rekap-filter-level').addEventListener('change', filterRekapTable);
+  
+  // Log search
+  document.getElementById('log-search').addEventListener('input', filterLogTable);
+  document.getElementById('log-filter-kelas').addEventListener('change', filterLogTable);
+  document.getElementById('log-filter-mode').addEventListener('change', filterLogTable);
+  document.getElementById('log-filter-winner').addEventListener('change', filterLogTable);
+  
+  // Sort headers
+  document.querySelectorAll('#rekap-table th[data-sort]').forEach(th => {
+    th.style.cursor = 'pointer';
+    th.addEventListener('click', () => sortTable('rekap', th.dataset.sort));
+  });
+  
+  document.querySelectorAll('#log-table th[data-sort]').forEach(th => {
+    th.style.cursor = 'pointer';
+    th.addEventListener('click', () => sortTable('log', th.dataset.sort));
+  });
+}
+
+// Filter rekap table
+function filterRekapTable() {
+  const search = document.getElementById('rekap-search').value.toLowerCase();
+  const kelas = document.getElementById('rekap-filter-kelas').value;
+  const level = document.getElementById('rekap-filter-level').value;
+  
+  let filtered = adminState.rekapData.filter(siswa => {
+    const matchSearch = !search || siswa.nama.toLowerCase().includes(search) || siswa.nipd.toLowerCase().includes(search);
+    const matchKelas = !kelas || siswa.kelas === kelas;
+    const matchLevel = !level || siswa.level_tertinggi === parseInt(level);
+    return matchSearch && matchKelas && matchLevel;
+  });
+  
+  loadRekapTable(filtered);
+}
+
+// Filter log table
+function filterLogTable() {
+  const search = document.getElementById('log-search').value.toLowerCase();
+  const kelas = document.getElementById('log-filter-kelas').value;
+  const mode = document.getElementById('log-filter-mode').value;
+  const winner = document.getElementById('log-filter-winner').value;
+  
+  let filtered = adminState.logData.filter(item => {
+    const matchSearch = !search || 
+      item.nama.toLowerCase().includes(search) || 
+      item.kelas.toLowerCase().includes(search) ||
+      (item.soal && item.soal.toLowerCase().includes(search));
+    const matchKelas = !kelas || item.kelas === kelas;
+    const matchMode = !mode || (item.mode && item.mode.includes(mode));
+    const matchWinner = !winner || item.winner === winner;
+    return matchSearch && matchKelas && matchMode && matchWinner;
+  });
+  
+  loadLogTable(filtered);
+}
+
+// Sort table
+function sortTable(table, column) {
+  const data = table === 'rekap' ? adminState.rekapData : adminState.logData;
+  
+  // Toggle direction if same column
+  if (adminState.sortState.table === table && adminState.sortState.column === column) {
+    adminState.sortState.direction = adminState.sortState.direction === 'asc' ? 'desc' : 'asc';
+  } else {
+    adminState.sortState = { table, column, direction: 'asc' };
+  }
+  
+  const dir = adminState.sortState.direction === 'asc' ? 1 : -1;
+  
+  data.sort((a, b) => {
+    let valA = a[column];
+    let valB = b[column];
+    
+    // Handle numeric columns
+    if (column === 'level' || column === 'bintang' || column === 'soal' || column === 'durasi' || column === 'pelanggaran') {
+      valA = parseFloat(valA) || 0;
+      valB = parseFloat(valB) || 0;
+    }
+    
+    // Handle timestamp
+    if (column === 'timestamp') {
+      valA = new Date(valA).getTime();
+      valB = new Date(valB).getTime();
+    }
+    
+    if (valA < valB) return -1 * dir;
+    if (valA > valB) return 1 * dir;
+    return 0;
+  });
+  
+  // Update UI
+  updateSortIcons(table, column);
+  
+  if (table === 'rekap') {
+    filterRekapTable();
+  } else {
+    filterLogTable();
+  }
+}
+
+// Update sort icons
+function updateSortIcons(table, column) {
+  const tableId = table === 'rekap' ? 'rekap-table' : 'log-table';
+  document.querySelectorAll(`#${tableId} th[data-sort] .sort-icon`).forEach(icon => {
+    icon.textContent = '⇅';
+  });
+  
+  const th = document.querySelector(`#${tableId} th[data-sort="${column}"] .sort-icon`);
+  if (th) {
+    th.textContent = adminState.sortState.direction === 'asc' ? '▲' : '▼';
+  }
 }
 
 // Load rekap table
@@ -180,7 +309,7 @@ function loadLogTable(log) {
   tbody.innerHTML = '';
   
   if (log.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="loading">Tidak ada aktivitas</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="loading">Tidak ada aktivitas</td></tr>';
     return;
   }
   
@@ -192,14 +321,26 @@ function loadLogTable(log) {
       ? `<span class="badge badge-warning">${item.pelanggaran}×</span>`
       : '';
     
+    const mode = item.mode || 'single';
+    const modeBadge = mode.includes('duel') ? '<span class="badge badge-duel">Duel</span>' : '<span class="badge badge-single">Single</span>';
+    
+    const nipd_lawan = item.nipd_lawan || '-';
+    const winner = item.winner || '-';
+    const winnerBadge = winner === 'MENANG' ? '<span class="badge badge-success">Menang</span>' :
+                        winner === 'KALAH' ? '<span class="badge badge-error">Kalah</span>' :
+                        winner === 'SERI' ? '<span class="badge badge-warning">Seri</span>' : '-';
+    
     tr.innerHTML = `
       <td>${formatTimestamp(item.timestamp)}</td>
       <td>${item.nama}</td>
       <td>${item.kelas}</td>
+      <td>${modeBadge}</td>
       <td>Lv${item.level}</td>
       <td>#${item.soal_ke}</td>
       <td>${stars}</td>
       <td>${pelanggaranBadge}</td>
+      <td>${nipd_lawan}</td>
+      <td>${winnerBadge}</td>
     `;
     
     tbody.appendChild(tr);

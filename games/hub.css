@@ -235,11 +235,32 @@ body {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
+  margin-bottom: 8px;
 }
 
 .play-btn:hover {
   background: var(--primary-dark);
   transform: scale(1.05);
+}
+
+.play-btn.duel-btn {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  font-size: 1rem;
+}
+
+.play-btn.duel-btn:hover {
+  background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+}
+
+.coming-soon-badge {
+  display: inline-block;
+  padding: 8px 12px;
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 8px;
 }
 
 .game-card.disabled .play-btn {

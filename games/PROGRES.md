@@ -23,18 +23,18 @@ Terakhir diperbarui: 2026-12-17
 - Dashboard admin untuk guru (`admin.html`) dengan validasi PIN admin di server
 - Backend: `gas-backend/Games.gs`, log ke sheet `Log_Game`
 
-### WIP: Mode Duel (Phase 1 - Partial)
+### WIP: Mode Duel (Phase 1 - SELESAI ✅)
 - **Backend**: Tambah kolom `NIPD_Lawan` (S) dan `Winner` (T) di Log_Game ✅
 - **Duel Setup**: Layar setup dengan pilihan mode (Waktu/Soal), login 2 pemain, validasi PIN ✅
-- **Arena Duel**: Split-view, multi-touch, game logic (belum selesai)
-- **Admin Filter**: Filter & sort untuk kolom baru (belum selesai)
-- **Game Hub**: Tombol Mode Duel (belum selesai)
+- **Arena Duel**: Split-view responsif, multi-touch, generator soal progresif (Lv.1→5), local-first batch logging ✅
+- **Game Hub**: Tombol Mode Duel (1 Layar / IFP) dan badge Mode Multiplayer Race ✅
+- **Admin Filter**: Filter Kelas, Level, Nama/NIPD, Mode, Winner + Sort semua kolom ✅
 
 ### Perlu Dicek / Belum Dilakukan
+- **Uji Mode Duel end-to-end**: Arena duel di HP Portrait (atas-bawah) dan Tablet/IFP (kiri-kanan), batch logging, tampilan admin
 - Uji manual modal selesai level di HP (Level 1-4 dan Level 5)
 - Uji end-to-end endpoint GAS setelah deploy
 - Soft launch ke 1-2 kelas lalu kumpulkan masukan
-- **Mode Duel**: Arena game, batch logging, admin updates
 
 ## Rencana Game 2
 

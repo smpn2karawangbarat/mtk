@@ -85,10 +85,17 @@ document.querySelectorAll('.game-card.active .play-btn').forEach(btn => {
     const card = this.closest('.game-card');
     const gameId = card.dataset.game;
     
-    // Redirect ke auth dengan game_id
-    setTimeout(() => {
-      window.location.href = `auth.html?game=${gameId}`;
-    }, 200);
+    // Check if duel button
+    if (this.classList.contains('duel-btn')) {
+      setTimeout(() => {
+        window.location.href = `timbangan-aljabar/duel-setup.html`;
+      }, 200);
+    } else {
+      // Redirect ke auth dengan game_id (Mode Single)
+      setTimeout(() => {
+        window.location.href = `auth.html?game=${gameId}`;
+      }, 200);
+    }
   });
 });
 
