@@ -182,7 +182,8 @@ function showError(msg) {
 // Update game title based on game_id
 const gameTitles = {
   'timbangan_aljabar': 'Timbangan Aljabar: Solve It!',
-  // Add more games here
+  'kaprekar': 'Konstanta Kaprekar 6174',
+  'happy_numbers': 'Happy Numbers'
 };
 
 document.getElementById('game-title').textContent = gameTitles[gameId] || 'Game Matematika';

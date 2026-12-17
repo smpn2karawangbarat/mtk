@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pilih Level - Happy Numbers</title>
+  <link rel="stylesheet" href="level-select.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>😊 Happy Numbers</h1>
+      <p class="subtitle">Pilih Level untuk Mulai Latihan</p>
+      <div class="student-info">
+        <span id="student-name">👤 Loading...</span>
+        <span id="total-stars">Total: 0/200 ⭐</span>
+      </div>
+    </header>
+
+    <div class="levels-grid">
+      <div class="level-card" data-level="1">
+        <div class="level-header">
+          <h2>Level 1</h2>
+          <div class="lock-icon" style="display: none;">🔒</div>
+        </div>
+        <p class="level-desc">Identifikasi 1-20</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn">Main</button>
+      </div>
+
+      <div class="level-card locked" data-level="2">
+        <div class="level-header">
+          <h2>Level 2</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Hitung 1 digit</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <div class="level-card locked" data-level="3">
+        <div class="level-header">
+          <h2>Level 3</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Hitung 2 digit</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <div class="level-card locked" data-level="4">
+        <div class="level-header">
+          <h2>Level 4</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Challenge 3 digit</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <div class="level-card locked" data-level="5">
+        <div class="level-header">
+          <h2>Level 5</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Mixed Speed</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-secondary" id="btn-back">← Kembali ke Hub</button>
+      <button class="btn-secondary" id="btn-leaderboard">🏆 Leaderboard</button>
+    </div>
+  </div>
+
+  <script src="level-select.js"></script>
+</body>
+</html>

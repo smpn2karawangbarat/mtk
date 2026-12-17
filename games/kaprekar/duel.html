@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duel Arena - Konstanta Kaprekar</title>
+  <link rel="stylesheet" href="duel.css">
+</head>
+<body>
+  <div class="duel-container">
+    <header class="duel-header">
+      <div class="timer-display" id="timer">05:00</div>
+      <div class="mode-info" id="mode-info">Mode: Waktu | Target: 5 Menit</div>
+    </header>
+
+    <div class="arena-split" id="arena-split">
+      <!-- Player 1 (Top/Left) -->
+      <div class="player-area p1" id="player1-area">
+        <div class="player-header">
+          <div class="player-name" id="p1-name">Pemain 1</div>
+          <div class="player-score">
+            <span id="p1-score">0</span> / <span id="p1-target">20</span>
+          </div>
+        </div>
+        
+        <div class="soal-panel">
+          <div class="bilangan-display" id="p1-bilangan">0000</div>
+          <div class="target-label">Target: <span id="p1-target-num">6174</span></div>
+        </div>
+        
+        <div class="input-panel">
+          <input type="text" id="p1-desc" class="num-input" placeholder="Desc" maxlength="4" inputmode="numeric">
+          <input type="text" id="p1-asc" class="num-input" placeholder="Asc" maxlength="4" inputmode="numeric">
+          <input type="text" id="p1-hasil" class="num-input" placeholder="Hasil" maxlength="4" inputmode="numeric">
+          <button id="p1-check" class="check-btn">✓</button>
+        </div>
+      </div>
+
+      <!-- Player 2 (Bottom/Right) -->
+      <div class="player-area p2" id="player2-area">
+        <div class="player-header">
+          <div class="player-name" id="p2-name">Pemain 2</div>
+          <div class="player-score">
+            <span id="p2-score">0</span> / <span id="p2-target">20</span>
+          </div>
+        </div>
+        
+        <div class="soal-panel">
+          <div class="bilangan-display" id="p2-bilangan">0000</div>
+          <div class="target-label">Target: <span id="p2-target-num">6174</span></div>
+        </div>
+        
+        <div class="input-panel">
+          <input type="text" id="p2-desc" class="num-input" placeholder="Desc" maxlength="4" inputmode="numeric">
+          <input type="text" id="p2-asc" class="num-input" placeholder="Asc" maxlength="4" inputmode="numeric">
+          <input type="text" id="p2-hasil" class="num-input" placeholder="Hasil" maxlength="4" inputmode="numeric">
+          <button id="p2-check" class="check-btn">✓</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="result-modal" class="modal">
+      <div class="modal-content">
+        <h2 id="result-title">HASIL DUEL</h2>
+        <div id="result-winner" class="winner-display"></div>
+        <div class="scores-display">
+          <div class="score-row">
+            <span class="p-name">🔵 <span id="final-p1-name"></span></span>
+            <span class="p-score"><span id="final-p1-score"></span> soal</span>
+          </div>
+          <div class="score-row">
+            <span class="p-name">🔴 <span id="final-p2-name"></span></span>
+            <span class="p-score"><span id="final-p2-score"></span> soal</span>
+          </div>
+        </div>
+        <div class="modal-buttons">
+          <button id="rematch-btn" class="modal-btn">🔄 Rematch</button>
+          <button id="menu-btn" class="modal-btn secondary">📋 Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="generator.js"></script>
+  <script src="duel.js"></script>
+</body>
+</html>

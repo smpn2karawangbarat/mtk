@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Happy Numbers Game</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <div class="game-container">
+    <header class="game-header">
+      <div class="header-top">
+        <h1 class="game-title">😊 Happy Numbers</h1>
+        <button id="tunda-btn" class="tunda-btn">⏸ Tunda</button>
+      </div>
+      <div class="header-info">
+        <span id="student-name">Loading...</span>
+        <span id="level-display">Level 1</span>
+        <span id="soal-display">Soal 1/10</span>
+        <span id="timer">00:00</span>
+      </div>
+    </header>
+
+    <main class="game-area">
+      <div class="soal-display">
+        <h3>Apakah bilangan ini Happy Number?</h3>
+        <div class="bilangan-awal">
+          Bilangan: <span id="bilangan-display">7</span>
+        </div>
+        <div class="instruction" id="instruction">
+          Tekan tombol 😊 Happy atau 😢 Sad
+        </div>
+      </div>
+
+      <!-- Mode Identifikasi -->
+      <div class="identifikasi-panel" id="identifikasi-panel" style="display: none;">
+        <div class="answer-buttons">
+          <button id="btn-happy" class="answer-btn happy">😊 Happy</button>
+          <button id="btn-sad" class="answer-btn sad">😢 Sad</button>
+        </div>
+      </div>
+
+      <!-- Mode Hitung -->
+      <div class="hitung-panel" id="hitung-panel" style="display: none;">
+        <div class="steps-container" id="steps-container"></div>
+        
+        <div class="input-section">
+          <div class="step-card">
+            <div class="step-title">Langkah <span id="current-step">1</span>:</div>
+            <div class="calculation-row" id="calculation-row">
+              <!-- Dynamic input fields -->
+            </div>
+            <button id="check-step-btn" class="btn-primary">✓ Periksa Langkah</button>
+          </div>
+        </div>
+
+        <div class="final-answer">
+          <p>Sudah menemukan hasil akhir?</p>
+          <div class="answer-buttons">
+            <button id="btn-happy-calc" class="answer-btn happy">😊 Happy (Mencapai 1)</button>
+            <button id="btn-sad-calc" class="answer-btn sad">😢 Sad (Siklus Berulang)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="control-buttons">
+          <button id="refresh-btn" class="ctrl-btn">🔄 Refresh Soal</button>
+          <button id="hint-btn" class="ctrl-btn">💡 Hint</button>
+        </div>
+        <div class="refresh-info">
+          Refresh tersisa: <span id="refresh-count">3</span>/3
+        </div>
+      </div>
+
+      <div class="hint-panel" id="hint-panel" style="display: none;">
+        <div class="hint-content" id="hint-content"></div>
+      </div>
+    </main>
+
+    <footer class="exit-container">
+      <button id="exit-btn" class="exit-btn">🚪 Keluar</button>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="level-modal" class="modal">
+      <div class="modal-content">
+        <h2 id="level-title"></h2>
+        <div id="level-total" class="result-stars"></div>
+        <p id="level-note"></p>
+        <button id="level-next-btn" class="modal-btn"></button>
+        <button id="level-menu-btn" class="modal-btn secondary">Kembali ke Menu Level</button>
+      </div>
+    </div>
+
+    <div id="result-modal" class="modal">
+      <div class="modal-content">
+        <div id="result-icon" class="result-icon">😊</div>
+        <div id="result-stars" class="result-stars">⭐⭐⭐⭐</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="generator.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

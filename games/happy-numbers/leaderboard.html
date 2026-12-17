@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard - Konstanta Kaprekar</title>
+  <link rel="stylesheet" href="leaderboard.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🏆 Leaderboard</h1>
+      <p class="subtitle">Konstanta Kaprekar 6174</p>
+    </header>
+
+    <div class="filters">
+      <select id="filter-kelas">
+        <option value="">Semua Kelas</option>
+        <option value="8.A">8.A</option>
+        <option value="8.B">8.B</option>
+        <option value="8.C">8.C</option>
+        <option value="8.D">8.D</option>
+        <option value="8.E">8.E</option>
+        <option value="8.F">8.F</option>
+      </select>
+    </div>
+
+    <div class="leaderboard-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Nama</th>
+            <th>Kelas</th>
+            <th>Total ⭐</th>
+            <th>Level Max</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboard-body">
+          <tr><td colspan="5" class="loading">Memuat data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="actions">
+      <button class="btn-back" id="btn-back">← Kembali</button>
+    </div>
+  </div>
+
+  <script src="leaderboard.js"></script>
+</body>
+</html>

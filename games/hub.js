@@ -87,8 +87,13 @@ document.querySelectorAll('.game-card.active .play-btn').forEach(btn => {
     
     // Check if duel button
     if (this.classList.contains('duel-btn')) {
+      const duelGame = this.dataset.game || gameId;
+      let folder = 'timbangan-aljabar';
+      if (duelGame === 'kaprekar') folder = 'kaprekar';
+      else if (duelGame === 'happy_numbers') folder = 'happy-numbers';
+      
       setTimeout(() => {
-        window.location.href = `timbangan-aljabar/duel-setup.html`;
+        window.location.href = `${folder}/duel-setup.html`;
       }, 200);
     } else {
       // Redirect ke auth dengan game_id (Mode Single)

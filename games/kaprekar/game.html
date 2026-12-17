@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Konstanta Kaprekar - 6174</title>
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <div class="game-container">
+    <header class="game-header">
+      <div class="header-top">
+        <h1 class="game-title">🔢 Konstanta Kaprekar</h1>
+        <button id="tunda-btn" class="tunda-btn">⏸ Tunda</button>
+      </div>
+      <div class="header-info">
+        <span id="student-name">Loading...</span>
+        <span id="level-display">Level 1</span>
+        <span id="soal-display">Soal 1/10</span>
+        <span id="timer">00:00</span>
+      </div>
+    </header>
+
+    <main class="game-area">
+      <div class="soal-display">
+        <h3>Temukan Konstanta Kaprekar:</h3>
+        <div class="bilangan-awal">
+          Bilangan Awal: <span id="bilangan-display">0000</span>
+        </div>
+        <div class="target-info">
+          Target: <span id="target-display">6174</span>
+        </div>
+      </div>
+
+      <div class="kaprekar-work">
+        <div class="steps-container" id="steps-container">
+          <!-- Steps akan ditambahkan dinamis -->
+        </div>
+        
+        <div class="input-section" id="input-section">
+          <div class="step-card">
+            <div class="step-title">Langkah <span id="current-step">1</span>:</div>
+            
+            <div class="input-row">
+              <label>Urutan Menurun (Terbesar):</label>
+              <input type="text" id="desc-input" class="number-input" maxlength="4" inputmode="numeric" placeholder="0000">
+            </div>
+            
+            <div class="input-row">
+              <label>Urutan Menaik (Terkecil):</label>
+              <input type="text" id="asc-input" class="number-input" maxlength="4" inputmode="numeric" placeholder="0000">
+            </div>
+            
+            <div class="input-row">
+              <label>Hasil Pengurangan:</label>
+              <input type="text" id="hasil-input" class="number-input" maxlength="4" inputmode="numeric" placeholder="0000">
+            </div>
+            
+            <div class="button-group">
+              <button id="check-btn" class="btn-primary">✓ Periksa Langkah</button>
+              <button id="auto-sort-btn" class="btn-secondary">🔄 Auto Urutkan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="control-buttons">
+          <button id="refresh-btn" class="ctrl-btn">🔄 Refresh Soal</button>
+          <button id="hint-btn" class="ctrl-btn">💡 Hint</button>
+        </div>
+        <div class="refresh-info">
+          Refresh tersisa: <span id="refresh-count">3</span>/3
+        </div>
+      </div>
+
+      <div class="hint-panel" id="hint-panel" style="display: none;">
+        <div class="hint-content" id="hint-content"></div>
+      </div>
+    </main>
+
+    <footer class="exit-container">
+      <button id="exit-btn" class="exit-btn">🚪 Keluar</button>
+    </footer>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="level-modal" class="modal">
+      <div class="modal-content">
+        <h2 id="level-title"></h2>
+        <div id="level-total" class="result-stars"></div>
+        <p id="level-note"></p>
+        <button id="level-next-btn" class="modal-btn"></button>
+        <button id="level-menu-btn" class="modal-btn secondary">Kembali ke Menu Level</button>
+      </div>
+    </div>
+
+    <div id="result-modal" class="modal">
+      <div class="modal-content">
+        <div id="result-icon" class="result-icon">😊</div>
+        <div id="result-stars" class="result-stars">⭐⭐⭐⭐</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="generator.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

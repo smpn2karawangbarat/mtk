@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pilih Level - Konstanta Kaprekar</title>
+  <link rel="stylesheet" href="level-select.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🔢 Konstanta Kaprekar 6174</h1>
+      <p class="subtitle">Pilih Level untuk Mulai Latihan</p>
+      <div class="student-info">
+        <span id="student-name">👤 Loading...</span>
+        <span id="total-stars">Total: 0/200 ⭐</span>
+      </div>
+    </header>
+
+    <div class="levels-grid">
+      <!-- Level 1 -->
+      <div class="level-card" data-level="1">
+        <div class="level-header">
+          <h2>Level 1</h2>
+          <div class="lock-icon" style="display: none;">🔒</div>
+        </div>
+        <p class="level-desc">4-digit: 1-3 langkah</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn">Main</button>
+      </div>
+
+      <!-- Level 2 -->
+      <div class="level-card locked" data-level="2">
+        <div class="level-header">
+          <h2>Level 2</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">4-digit: 4-5 langkah</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 3 -->
+      <div class="level-card locked" data-level="3">
+        <div class="level-header">
+          <h2>Level 3</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">4-digit: 6-7 langkah</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 4 -->
+      <div class="level-card locked" data-level="4">
+        <div class="level-header">
+          <h2>Level 4</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">3-digit: menuju 495</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+
+      <!-- Level 5 -->
+      <div class="level-card locked" data-level="5">
+        <div class="level-header">
+          <h2>Level 5</h2>
+          <div class="lock-icon">🔒</div>
+        </div>
+        <p class="level-desc">Campuran 3 & 4 digit</p>
+        <div class="level-stars">
+          <div class="stars-count">0/40 ⭐</div>
+          <div class="stars-bar">
+            <div class="stars-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <button class="play-btn" disabled>Terkunci</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-secondary" id="btn-back">← Kembali ke Hub</button>
+      <button class="btn-secondary" id="btn-leaderboard">🏆 Leaderboard</button>
+    </div>
+  </div>
+
+  <script src="level-select.js"></script>
+</body>
+</html>
