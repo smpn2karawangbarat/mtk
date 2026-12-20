@@ -94,6 +94,7 @@ button.sec:hover{background:#e5e7eb}
 .tg-soft{background:#f8fafc;border:1px solid var(--bd);border-radius:10px;padding:14px;line-height:1.6}
 .tg-foot{margin-top:18px;padding:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;color:#075985;font-size:.88rem;line-height:1.5}
 .tg-ta{width:100%;min-height:90px;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;box-sizing:border-box}
+.tg-opt-sel{background:#eaf0ff!important;border-color:var(--pri)!important;color:var(--pri)!important}
 .hide{display:none!important}
 @media print{
   @page { size: A4 portrait; margin: 0; }
@@ -719,7 +720,7 @@ function renderTugas(d) {
     phCard.appendChild(h('div', { text: 'Dihitung manual oleh guru', style: 'font-size:0.75rem;color:#0369a1;opacity:0.8' }));
     nilaiRow.appendChild(phCard);
     
-    // Kartu Rapor
+    // Kartu Rapor + Badge Status
     var raporCard = h('div', { class: 'card', style: 'background:linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);border:2px solid #16a34a;padding:16px;text-align:center' });
     raporCard.appendChild(h('div', { text: '🎓 Nilai Akhir Rapor', style: 'font-weight:600;margin-bottom:8px;color:#15803d' }));
     var raporNilai = String(d.rapor || '').trim();
@@ -729,13 +730,51 @@ function renderTugas(d) {
       raporCard.appendChild(h('div', { text: raporNilai, style: 'font-size:2rem;font-weight:bold;color:#14532d;margin-bottom:4px' }));
     }
     raporCard.appendChild(h('div', { text: 'Nilai akhir semester', style: 'font-size:0.75rem;color:#15803d;opacity:0.8' }));
+    
+    // Badge Status Rapor
+    if (d.status_rapor_label) {
+      var badgeStyle = '';
+      if (d.status_rapor_kode === '1') {
+        badgeStyle = 'background:#15803d;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.75rem;font-weight:600;margin-top:8px;display:inline-block';
+      } else if (d.status_rapor_kode === '2') {
+        badgeStyle = 'background:#f59e0b;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.75rem;font-weight:600;margin-top:8px;display:inline-block';
+      } else if (d.status_rapor_kode === '3') {
+        badgeStyle = 'background:#94a3b8;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.75rem;font-weight:600;margin-top:8px;display:inline-block';
+      }
+      raporCard.appendChild(h('div', { text: d.status_rapor_label, style: badgeStyle }));
+    }
     nilaiRow.appendChild(raporCard);
     
     box.appendChild(nilaiRow);
     
+    // Baris Kartu 3: 2 Kartu Kecil Rata-rata Penilaian (PSAS_GANJIL_8 & PS_GANJIL_8)
+    var penilaianRow = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px' });
+    
+    // Kartu PSAS_GANJIL_8
+    var psasCard = h('div', { class: 'card', style: 'background:#fef3c7;border:1px solid #fbbf24;padding:12px;text-align:center' });
+    psasCard.appendChild(h('div', { text: d.psas_ganjil_8_nama || 'PSAS Ganjil 8', style: 'font-weight:600;font-size:0.85rem;margin-bottom:6px;color:#92400e' }));
+    if (d.psas_ganjil_8 == null || d.psas_ganjil_8 === 0) {
+      psasCard.appendChild(h('div', { text: 'Belum ada nilai', style: 'font-size:0.9rem;color:#78350f;font-style:italic' }));
+    } else {
+      psasCard.appendChild(h('div', { text: String(d.psas_ganjil_8), style: 'font-size:1.6rem;font-weight:bold;color:#78350f' }));
+    }
+    penilaianRow.appendChild(psasCard);
+    
+    // Kartu PS_GANJIL_8
+    var psCard = h('div', { class: 'card', style: 'background:#e0e7ff;border:1px solid #818cf8;padding:12px;text-align:center' });
+    psCard.appendChild(h('div', { text: d.ps_ganjil_8_nama || 'PS Ganjil 8', style: 'font-weight:600;font-size:0.85rem;margin-bottom:6px;color:#3730a3' }));
+    if (d.ps_ganjil_8 == null || d.ps_ganjil_8 === 0) {
+      psCard.appendChild(h('div', { text: 'Belum ada nilai', style: 'font-size:0.9rem;color:#4338ca;font-style:italic' }));
+    } else {
+      psCard.appendChild(h('div', { text: String(d.ps_ganjil_8), style: 'font-size:1.6rem;font-weight:bold;color:#4338ca' }));
+    }
+    penilaianRow.appendChild(psCard);
+    
+    box.appendChild(penilaianRow);
+    
     // Tindak Lanjut
     if (d.tindak_lanjut) {
-      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: 'Tindak Lanjut Guru' }), h('br', {})]);
+      var tl = h('div', { class: 'tg-soft' }, [h('b', { text: '📌 Tindak Lanjut Guru' }), h('br', {})]);
       linkify_(tl, d.tindak_lanjut);
       tl.style.whiteSpace = 'pre-line';
       box.appendChild(tl);
@@ -743,11 +782,11 @@ function renderTugas(d) {
     
     // Form Tanggapan/Upaya
     var up = h('div', { class: 'tg-row' });
-    up.appendChild(h('b', { text: 'Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
+    up.appendChild(h('b', { text: '📝 Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
     var isi = h('div', {});
     up.appendChild(isi);
     box.appendChild(up);
-    var tampilForm = function (nilai) {
+    var tampilFormUpaya = function (nilai) {
       isi.innerHTML = '';
       var ta = h('textarea', { class: 'tg-ta', maxlength: '1000', placeholder: 'Contoh: Saya telah melengkapi catatan bab 2 dan mengumpulkan ulang tugas...' });
       ta.value = nilai || '';
@@ -758,25 +797,172 @@ function renderTugas(d) {
         btn.disabled = true;
         api({ action: 'simpan_upaya_tugas', nipd: S.siswa.nipd, token: loginToken_(), upaya: v }).then(function (r) {
           Toast.success('Upaya tersimpan.');
-          tampilTeks(r.upaya);
+          tampilTeksUpaya(r.upaya);
         }).catch(function (e) { Toast.error(e.message); btn.disabled = false; });
       };
       isi.appendChild(ta); isi.appendChild(btn);
     };
-    var tampilTeks = function (teks) {
+    var tampilTeksUpaya = function (teks) {
       isi.innerHTML = '';
       var p = h('div', { class: 'tg-soft', style: 'white-space:pre-line' });
       p.textContent = teks;
       var eb = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Edit', style: 'margin-top:8px' });
-      eb.onclick = function () { tampilForm(teks); };
+      eb.onclick = function () { tampilFormUpaya(teks); };
       isi.appendChild(p); isi.appendChild(eb);
     };
-    if (d.upaya) tampilTeks(d.upaya); else tampilForm('');
+    if (d.upaya) tampilTeksUpaya(d.upaya); else tampilFormUpaya('');
+    
+    // Form Komentar
+    var komRow = h('div', { class: 'tg-row', style: 'margin-top:16px' });
+    komRow.appendChild(h('b', { text: '💬 Komentar / Pesan untuk Guru' }));
+    var komIsi = h('div', {});
+    komRow.appendChild(komIsi);
+    box.appendChild(komRow);
+    var tampilFormKomentar = function (nilai) {
+      komIsi.innerHTML = '';
+      var ta = h('textarea', { class: 'tg-ta', maxlength: '1000', placeholder: 'Tuliskan komentar, kesan, atau masukanmu terkait pembelajaran dan penilaian Matematika...' });
+      ta.value = nilai || '';
+      var btn = h('button', { class: 'pri', type: 'button', text: 'Kirim Komentar', style: 'margin-top:8px' });
+      btn.onclick = function () {
+        var v = ta.value.trim();
+        btn.disabled = true;
+        api({ action: 'simpan_respon_tugas', nipd: S.siswa.nipd, token: loginToken_(), komentar: v, tanggapan: '' }).then(function (r) {
+          Toast.success('Komentar tersimpan.');
+          tampilTeksKomentar(r.komentar);
+        }).catch(function (e) { Toast.error(e.message); btn.disabled = false; });
+      };
+      komIsi.appendChild(ta); komIsi.appendChild(btn);
+    };
+    var tampilTeksKomentar = function (teks) {
+      komIsi.innerHTML = '';
+      if (teks) {
+        var p = h('div', { class: 'tg-soft', style: 'white-space:pre-line' });
+        p.textContent = teks;
+        var eb = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Edit', style: 'margin-top:8px' });
+        eb.onclick = function () { tampilFormKomentar(teks); };
+        komIsi.appendChild(p); komIsi.appendChild(eb);
+      } else {
+        var emptyMsg = h('div', { class: 'tg-soft', style: 'font-style:italic;color:#94a3b8', text: 'Belum ada komentar' });
+        var addBtn = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Tulis Komentar', style: 'margin-top:8px' });
+        addBtn.onclick = function () { tampilFormKomentar(''); };
+        komIsi.appendChild(emptyMsg); komIsi.appendChild(addBtn);
+      }
+    };
+    tampilTeksKomentar(d.komentar || '');
+    
+    // Kuesioner Refleksi / Tanggapan (5 Pertanyaan)
+    var tanggapanRow = h('div', { class: 'tg-row', style: 'margin-top:16px' });
+    tanggapanRow.appendChild(h('b', { text: '📊 Tanggapan & Refleksi Nilai (5 Pertanyaan)' }));
+    var tanggapanIsi = h('div', {});
+    tanggapanRow.appendChild(tanggapanIsi);
+    box.appendChild(tanggapanRow);
+    
+    var pertanyaan = [
+      'Apakah kamu puas dengan hasil nilai yang diperoleh pada semester ini?',
+      'Apakah kamu merasa penilaian dan tugas sudah dilakukan secara adil dan transparan?',
+      'Apakah penjelasan dan tindak lanjut dari guru membantumu memahami kekurangan belajarmu?',
+      'Apakah kamu berkomitmen untuk meningkatkan prestasi belajar pada semester berikutnya?',
+      'Apakah media latihan digital dan simulasi membantu kamu lebih mudah memahami Matematika?'
+    ];
+    
+    var tampilFormTanggapan = function (nilai) {
+      tanggapanIsi.innerHTML = '';
+      var jawaban = nilai ? nilai.split('|') : ['', '', '', '', ''];
+      
+      var formContainer = h('div', { class: 'tg-soft', style: 'padding:12px' });
+      
+      pertanyaan.forEach(function (q, idx) {
+        var qRow = h('div', { style: 'margin-bottom:16px' });
+        qRow.appendChild(h('div', { text: (idx + 1) + '. ' + q, style: 'font-weight:500;margin-bottom:8px;line-height:1.4' }));
+        
+        var optRow = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' });
+        ['Sangat Setuju', 'Setuju', 'Kurang Setuju', 'Tidak Setuju'].forEach(function (label, optIdx) {
+          var optVal = String(4 - optIdx);
+          var optBtn = h('label', { 
+            style: 'flex:1;min-width:120px;padding:10px 8px;border:2px solid #d1d5db;border-radius:8px;text-align:center;cursor:pointer;font-size:0.85rem;font-weight:500;transition:all 0.2s',
+            class: jawaban[idx] === optVal ? 'tg-opt-sel' : ''
+          });
+          var radio = h('input', { type: 'radio', name: 'tg_q' + idx, value: optVal, style: 'display:none' });
+          if (jawaban[idx] === optVal) radio.checked = true;
+          optBtn.appendChild(radio);
+          optBtn.appendChild(h('span', { text: label }));
+          
+          optBtn.onclick = function () {
+            radio.checked = true;
+            var allOpts = optRow.querySelectorAll('label');
+            allOpts.forEach(function (o) { o.classList.remove('tg-opt-sel'); });
+            optBtn.classList.add('tg-opt-sel');
+          };
+          
+          optRow.appendChild(optBtn);
+        });
+        
+        qRow.appendChild(optRow);
+        formContainer.appendChild(qRow);
+      });
+      
+      var btn = h('button', { class: 'pri', type: 'button', text: 'Kirim Tanggapan', style: 'margin-top:8px' });
+      btn.onclick = function () {
+        var hasil = [];
+        for (var i = 0; i < 5; i++) {
+          var radios = document.getElementsByName('tg_q' + i);
+          var checked = false;
+          for (var j = 0; j < radios.length; j++) {
+            if (radios[j].checked) {
+              hasil.push(radios[j].value);
+              checked = true;
+              break;
+            }
+          }
+          if (!checked) {
+            Toast.warning('Mohon jawab semua pertanyaan (pertanyaan ' + (i + 1) + ' belum dijawab).');
+            return;
+          }
+        }
+        var tanggapanStr = hasil.join('|');
+        btn.disabled = true;
+        api({ action: 'simpan_respon_tugas', nipd: S.siswa.nipd, token: loginToken_(), komentar: d.komentar || '', tanggapan: tanggapanStr }).then(function (r) {
+          Toast.success('Tanggapan tersimpan.');
+          d.tanggapan = r.tanggapan;
+          tampilTeksTanggapan(r.tanggapan);
+        }).catch(function (e) { Toast.error(e.message); btn.disabled = false; });
+      };
+      formContainer.appendChild(btn);
+      tanggapanIsi.appendChild(formContainer);
+    };
+    
+    var tampilTeksTanggapan = function (teks) {
+      tanggapanIsi.innerHTML = '';
+      if (teks) {
+        var jawaban = teks.split('|');
+        var summary = h('div', { class: 'tg-soft' });
+        summary.appendChild(h('div', { text: '✅ Tanggapan kamu sudah tersimpan:', style: 'font-weight:600;margin-bottom:8px;color:#15803d' }));
+        
+        pertanyaan.forEach(function (q, idx) {
+          var val = parseInt(jawaban[idx] || '0', 10);
+          var labelMap = { 4: 'Sangat Setuju', 3: 'Setuju', 2: 'Kurang Setuju', 1: 'Tidak Setuju' };
+          var label = labelMap[val] || '-';
+          var qItem = h('div', { style: 'margin-bottom:8px;line-height:1.5' });
+          qItem.appendChild(h('div', { text: (idx + 1) + '. ' + q, style: 'font-size:0.9rem;color:#475569' }));
+          qItem.appendChild(h('div', { text: '→ ' + label, style: 'font-weight:600;color:#0f172a;margin-top:2px' }));
+          summary.appendChild(qItem);
+        });
+        
+        var eb = h('button', { type: 'button', class: 'sec', text: '\u270F\uFE0F Ubah Tanggapan', style: 'margin-top:12px' });
+        eb.onclick = function () { tampilFormTanggapan(teks); };
+        summary.appendChild(eb);
+        tanggapanIsi.appendChild(summary);
+      } else {
+        var emptyMsg = h('div', { class: 'tg-soft', style: 'font-style:italic;color:#94a3b8', text: 'Belum ada tanggapan' });
+        var addBtn = h('button', { type: 'button', class: 'sec', text: '📝 Isi Tanggapan', style: 'margin-top:8px' });
+        addBtn.onclick = function () { tampilFormTanggapan(''); };
+        tanggapanIsi.appendChild(emptyMsg); tanggapanIsi.appendChild(addBtn);
+      }
+    };
+    tampilTeksTanggapan(d.tanggapan || '');
   }
   var foot = h('div', { class: 'tg-foot' });
-  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap nilai dan tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data, nilai, atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom '));
-  foot.appendChild(h('b', { text: 'Tanggapan/Laporan Upaya kamu dari Tindak Lanjut' }));
-  foot.appendChild(document.createTextNode(' di atas.'));
+  foot.appendChild(document.createTextNode('\u2139\uFE0F Catatan: Rekap nilai dan tugas ini diinput secara manual oleh guru. Jika terdapat kekeliruan data, nilai, atau jumlah tugas, silakan konfirmasi langsung ke guru atau sampaikan melalui kolom di atas.'));
   box.appendChild(foot);
 }
 

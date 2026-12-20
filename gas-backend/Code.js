@@ -72,6 +72,7 @@ function route_(r) {
   if (a === 'unlock_siswa') return unlockSiswa_(r.token, r.nipd, r.kode, r.bagian);
   if (a === 'cek_tugas') return cekTugas_(r.nipd, r.token);
   if (a === 'simpan_upaya_tugas') return simpanUpayaTugas_(r.nipd, r.token, r.upaya);
+  if (a === 'simpan_respon_tugas') return simpanResponTugas_(r.nipd, r.token, r.komentar, r.tanggapan);
   if (a === 'export_all_sheets') return exportAllSheets_(r.pin);
   // Game endpoints (Games.gs)
   if (a === 'login_game') return loginGame_(r.nipd, r.pin, r.game_id);
@@ -1114,6 +1115,19 @@ function cekTugas_(nipd, token) {
   if (!d || tugasKosong_(d.Jml) || tugasKosong_(d.Tugas) || tugasKosong_(d.Kualitas)) {
     return { ok: true, cek_tugas_aktif: true, siap: false };
   }
+  
+  // Baca konfigurasi Status Rapor dari sheet Info (SR=1, SR=2, SR=3)
+  var statusRaporMap = tugasStatusRaporMap_(info);
+  var statusRaporKode = String(d.Status_Rapor || '').trim();
+  var statusRaporLabel = statusRaporMap[statusRaporKode] || '';
+  
+  // Baca nama penilaian asli dari sheet Penilaian untuk PSAS_GANJIL_8 dan PS_GANJIL_8
+  var penilaianMap = tugasPenilaianMap_();
+  
+  // Hitung rata-rata nilai dari kolom PSAS_GANJIL_8 dan PS_GANJIL_8
+  var psasNilai = parseSkor_(d.PSAS_GANJIL_8);
+  var psNilai = parseSkor_(d.PS_GANJIL_8);
+  
   return {
     ok: true, cek_tugas_aktif: true, siap: true,
     jml: d.Jml,
@@ -1123,8 +1137,16 @@ function cekTugas_(nipd, token) {
     kualitas_teks: tugasTeks_('Kualitas', d.Kualitas, info),
     tindak_lanjut: tugasKosong_(d.Tindak_Lanjut) ? '' : d.Tindak_Lanjut,
     upaya: d.Upaya || '',
+    komentar: d.Komentar || '',
+    tanggapan: d.Tanggapan || '',
     ph: d.PH || '',
-    rapor: d.Rapor || ''
+    rapor: d.Rapor || '',
+    status_rapor_kode: statusRaporKode,
+    status_rapor_label: statusRaporLabel,
+    psas_ganjil_8: psasNilai,
+    psas_ganjil_8_nama: penilaianMap.PSAS_GANJIL_8 || 'PSAS Ganjil 8',
+    ps_ganjil_8: psNilai,
+    ps_ganjil_8_nama: penilaianMap.PS_GANJIL_8 || 'PS Ganjil 8'
   };
 }
 
@@ -1141,6 +1163,68 @@ function simpanUpayaTugas_(nipd, token, upaya) {
     b.sh.getRange(b.row, iU + 1).setNumberFormat('@').setValue(teks);
     return { ok: true, upaya: teks };
   });
+}
+
+function simpanResponTugas_(nipd, token, komentar, tanggapan) {
+  tugasCekToken_(nipd, token);
+  if (!tugasAktif_(info_())) throw new Error('Fitur Cek Tugas sedang dinonaktifkan.');
+  
+  var komenTeks = String(komentar == null ? '' : komentar).replace(/\s+$/, '').replace(/^\s+/, '');
+  var tanggapanTeks = String(tanggapan == null ? '' : tanggapan).trim();
+  
+  if (komenTeks.length > 1000) throw new Error('Komentar terlalu panjang (maksimal 1000 karakter).');
+  
+  // Validasi format tanggapan: harus "1|2|3|4|5" atau kosong
+  if (tanggapanTeks !== '') {
+    var parts = tanggapanTeks.split('|');
+    if (parts.length !== 5) throw new Error('Format tanggapan tidak valid (harus 5 jawaban dipisah |).');
+    for (var i = 0; i < 5; i++) {
+      var val = parseInt(parts[i], 10);
+      if (isNaN(val) || val < 1 || val > 4) {
+        throw new Error('Tanggapan harus bernilai 1-4 untuk setiap pertanyaan.');
+      }
+    }
+  }
+  
+  return kunci_(function () {
+    var b = tugasBaris_(nipd);
+    if (!b.row) throw new Error('Data tugas kamu belum ada.');
+    
+    var iKom = b.h.indexOf('Komentar');
+    var iTan = b.h.indexOf('Tanggapan');
+    
+    if (iKom < 0) throw new Error('Kolom Komentar tidak ada di sheet Tugas.');
+    if (iTan < 0) throw new Error('Kolom Tanggapan tidak ada di sheet Tugas.');
+    
+    b.sh.getRange(b.row, iKom + 1).setNumberFormat('@').setValue(komenTeks);
+    b.sh.getRange(b.row, iTan + 1).setNumberFormat('@').setValue(tanggapanTeks);
+    
+    return { ok: true, komentar: komenTeks, tanggapan: tanggapanTeks };
+  });
+}
+
+// Helper: Baca konfigurasi Status Rapor dari sheet Info (SR=1, SR=2, SR=3)
+function tugasStatusRaporMap_(info) {
+  var map = {
+    '1': info['SR=1'] || 'Final Tidak Bisa diubah',
+    '2': info['SR=2'] || 'Final masih bisa berubah dengan ketentuan',
+    '3': info['SR=3'] || 'Nilai Rapor Sementara'
+  };
+  return map;
+}
+
+// Helper: Baca nama penilaian asli dari sheet Penilaian
+function tugasPenilaianMap_() {
+  var pen = table_('Penilaian').rows;
+  var map = {};
+  for (var i = 0; i < pen.length; i++) {
+    var kode = String(pen[i].Kode_Penilaian || '').trim();
+    var nama = String(pen[i].Nama_Penilaian || '').trim();
+    if (kode && nama) {
+      map[kode] = nama;
+    }
+  }
+  return map;
 }
 
 // ---------- Export All Sheets (Admin - Sinkronisasi Lokal) ----------

@@ -46,6 +46,29 @@ Terakhir diperbarui: 2026-12-14. Perbarui file ini setiap selesai mengerjakan sa
   - **Tombol "Tunda"**: Ganti tombol "Batal" menjadi "Tunda", simpan jawaban sementara via endpoint `tunda`, restore `jawaban_awal` + `idx_awal` saat "Lanjutkan".
   - File diubah: `github-frontend/app.js` (500+ baris), `github-frontend/admin.js`, `github-frontend/index.html`, `github-frontend/admin.html`.
   - CSS added: `.toast`, `.cmodal`, `.status-badge`, `.ac-bar`, `.anticheat` styles.
+- [x] (selesai 2026-12-21) **Sempurna Fitur Cek Nilai dan Tugas - SELESAI**:
+  - **Backend `gas-backend/Code.js`**:
+    - Update `cekTugas_()`: Tambah pembacaan kolom `Status_Rapor`, `PSAS_GANJIL_8`, `PS_GANJIL_8`, `Komentar`, `Tanggapan` dari sheet `Tugas`.
+    - Helper `tugasStatusRaporMap_()`: Baca konfigurasi `SR=1`, `SR=2`, `SR=3` dari sheet `Info` (fallback default jika kosong).
+    - Helper `tugasPenilaianMap_()`: Baca nama penilaian asli dari sheet `Penilaian` untuk mapping kode → nama (contoh: `PSAS_GANJIL_8` → "Penilaian Sumatif Akhir Semester Ganjil Matematika").
+    - Endpoint `simpan_respon_tugas`: Simpan `Komentar` (maks 1000 karakter) dan `Tanggapan` (format `4|3|4|4|3`, validasi 5 jawaban skala 1-4) ke sheet `Tugas`.
+    - Parsing desimal: Gunakan `parseSkor_()` untuk handle koma desimal Indonesia (`"81,92"` → 81.92).
+  - **Frontend `github-frontend/app.js` & `index.html`**:
+    - **Badge Status Rapor**: Tampilkan badge di bawah nilai Rapor dengan 3 warna (1=hijau "Final Tidak Bisa diubah", 2=kuning "Final masih bisa berubah dengan ketentuan", 3=abu "Nilai Rapor Sementara").
+    - **2 Kartu Kecil Rata-rata Penilaian**: Tampilkan `PSAS_GANJIL_8` dan `PS_GANJIL_8` dalam 2 kartu compact sejajar di bawah PH & Rapor, dengan nama penilaian asli dari backend (atau "Belum ada nilai" jika kosong/0).
+    - **Form Komentar**: Input textarea 1000 karakter dengan label "💬 Komentar / Pesan untuk Guru", placeholder "Tuliskan komentar, kesan, atau masukanmu terkait pembelajaran dan penilaian Matematika...", tombol "Kirim Komentar", mode tampilan terkunci dengan tombol "✏️ Edit".
+    - **Kuesioner Refleksi 5 Pertanyaan**: Input 5 pertanyaan skala 4-1 (Sangat Setuju/Setuju/Kurang Setuju/Tidak Setuju) dengan UI radio button berbentuk pill/card sejajar, validasi semua pertanyaan wajib dijawab, simpan format `4|3|4|4|3` ke kolom `Tanggapan`, mode tampilan terkunci dengan ringkasan jawaban dan tombol "✏️ Ubah Tanggapan".
+    - **Pola Edit Seragam**: Ketiga input (Upaya, Komentar, Tanggapan) menggunakan pola yang sama: setelah disimpan → tampilan terkunci + tombol "✏️ Edit/Ubah" untuk membuka form kembali.
+    - CSS: Tambah `.tg-opt-sel` untuk highlight pill terpilih di kuesioner.
+  - **Testing `tools/smoke_test.js`**:
+    - Tambah test pembacaan `Status_Rapor` (kode & label dari `SR=1..3`).
+    - Tambah test parsing `PSAS_GANJIL_8` ("81,92") dan `PS_GANJIL_8` ("78.5") dengan `parseSkor_()`.
+    - Tambah test simpan `Komentar` (trim whitespace) dan `Tanggapan` (format `4|3|4|4|3`, validasi 5 jawaban 1-4).
+    - Tambah test validasi error: format tanggapan salah (`4|3|4`), nilai invalid (`4|5|4|3|2`), nilai 0 (`4|0|4|3|2`).
+    - Tambah test `Cek_Tugas Off` menolak endpoint `simpan_respon_tugas`.
+    - **HASIL: SEMUA TEST CEK TUGAS LULUS** (17 test baru, total 145+ test smoke_test.js).
+  - **Build**: `python tools/build_gas_frontend.py` → `gas-backend/Index.html` & `Admin.html` updated.
+  - **File diubah**: `gas-backend/Code.js`, `github-frontend/app.js`, `github-frontend/index.html`, `tools/smoke_test.js`.
 
 ## Catatan / keputusan
 - Tahun Pelajaran **2026/2027** (sesuai dokumen kunci resmi), bukan 2025/2026 seperti brief awal.
